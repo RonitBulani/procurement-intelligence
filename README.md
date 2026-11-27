@@ -35,60 +35,32 @@ Source records were extracted from the published workbook and loaded into BigQue
 ## Architecture
 
 ```text
-
 BigQuery: procurement_raw
-
     |
+    +-- main_2025
+    |      |
+    |      v
+    |   stg_procurement_main
+    |      |
+    |      +------------------> dim_buyer
+    |      |
+    |      v
+    +--> int_procurement_award_counts <-- awards_2025
+             |
+             v
+        fact_procurement
 
-    |-- main_2025
-
-    |-- awards_2025
-
-    |
-
-    v
-
-dbt staging
-
-    |
-
-    |-- stg_procurement_main
-
-    |
-
-    v
-
-dbt transformations
-
-    |
-
-    |-- int_procurement_award_counts
-
-    |
-
-    v
-
-dbt analytical models
-
-    |
-
-    |-- dim_buyer
-
-    |-- fact_procurement
-
-    |
-
-    v
-
-BigQuery: procurement_dbt_dev
-
-    |
-
-    v
-
-Power BI reporting
-
+dbt output: procurement_dbt_dev
 ```
+
+The dbt development models are validated separately from the
+existing Power BI reporting models.
+
+Power BI currently reads:
+- procurement_analytics.dim_buyer
+- procurement_analytics.fact_procurement
+
+The raw tables must be loaded before the dbt pipeline runs.
 
 ## Data Modelling
 
@@ -164,7 +136,7 @@ Install the dbt BigQuery adapter in a Python virtual environment:
 
 ```powershell
 
-python -m pip install dbt-bigquery
+python -m pip install -r requirements.txt
 
 ```
 
@@ -176,7 +148,7 @@ gcloud auth application-default login
 
 ```
 
-Configure a local dbt `profiles.yml` with the correct BigQuery project, dataset and region.
+Use `docs/profiles.example.yml` as a configuration template. Keep your real `profiles.yml` outside the repository and configure your own Google Cloud project, dataset and region.
 
 The development setup uses the `europe-west2` BigQuery region.
 
@@ -237,5 +209,3 @@ The current Power BI reports remain connected to the original `procurement_analy
 - Local Git version control established
 
 Planned improvements include source ingestion automation, workflow orchestration, additional data tests and deployment documentation.
-
-

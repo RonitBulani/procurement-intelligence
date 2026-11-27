@@ -1,0 +1,10 @@
+procurement_intelligence:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: YOUR_GOOGLE_CLOUD_PROJECT_ID
+      dataset: procurement_dbt_dev
+      location: europe-west2
+      threads: 2

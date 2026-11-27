@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: procurement_raw
-    database: ecommerce-growth-intelligence
+    database: "{{ env_var('PROCUREMENT_SOURCE_PROJECT', target.project) }}"
     schema: procurement_raw
     description: Raw 2025 UK Find a Tender data
     tables:
