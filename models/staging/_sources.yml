@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: procurement_raw
+    database: ecommerce-growth-intelligence
+    schema: procurement_raw
+    description: Raw 2025 UK Find a Tender data
+    tables:
+      - name: main_2025
+      - name: awards_2025

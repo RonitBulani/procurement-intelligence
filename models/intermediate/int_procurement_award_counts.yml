@@ -1,0 +1,11 @@
+version: 2
+
+models:
+  - name: int_procurement_award_counts
+    description: One row per procurement process, including its award-record count.
+    columns:
+      - name: ocid
+        description: Unique procurement process identifier.
+        data_tests:
+          - unique
+          - not_null

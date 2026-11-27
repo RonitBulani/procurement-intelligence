@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_procurement_main
+    description: Cleaned procurement records from the 2025 source data.
+    columns:
+      - name: ocid
+        description: Unique identifier for a procurement process.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: buyer_id
+        description: Normalised buyer identifier; may be missing.

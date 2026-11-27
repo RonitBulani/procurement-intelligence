@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: dim_buyer
+    description: One representative buyer name per normalised buyer identifier.
+    columns:
+      - name: buyer_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: buyer_display_name
+        data_tests:
+          - not_null

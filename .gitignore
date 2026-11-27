@@ -1,0 +1,28 @@
+
+target/
+dbt_packages/
+logs/
+.env
+
+# Python environments and cache
+.venv/
+__pycache__/
+*.pyc
+
+# Local credentials and secrets
+profiles.yml
+secrets/
+.env
+.env.*
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+
+# Generated dbt files
+target/
+dbt_packages/
+logs/
+
+# Local editor configuration
+.vscode/

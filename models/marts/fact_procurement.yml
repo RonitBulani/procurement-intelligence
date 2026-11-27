@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: fact_procurement
+    description: >
+      Initial procurement fact model with one row per process.
+
+    columns:
+      - name: ocid
+        description: Unique procurement process identifier.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: buyer_id
+        description: >
+          Normalised buyer ID. Three source processes
+          have no buyer identifier.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_buyer')
+                field: buyer_id
+
+      - name: award_rows
+        description: Number of award records per process.
+        data_tests:
+          - not_null
