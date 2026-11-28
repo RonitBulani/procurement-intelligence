@@ -1,0 +1,44 @@
+name: dbt CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Prepare offline dbt profile
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dbt-profile"
+          sed 's/YOUR_GOOGLE_CLOUD_PROJECT_ID/ci-example-project/' docs/profiles.example.yml > "$RUNNER_TEMP/dbt-profile/profiles.yml"
+          echo "DBT_PROFILES_DIR=$RUNNER_TEMP/dbt-profile" >> "$GITHUB_ENV"
+
+      - name: Validate dbt project
+        run: |
+          dbt parse --no-partial-parse
+          dbt ls --resource-type model
+          dbt ls --resource-type test
