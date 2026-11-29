@@ -42,9 +42,14 @@ versions. Raw pages and their checksums are kept under
 `local_sources/ocds_releases.sqlite`, both kept outside Git. A successful
 local promotion writes `local-run-report.json` to the window folder. The report
 also includes a **pre-import delta plan** identifying newly observed release
-versions, affected OCIDs and possible conflicting release identities. On a
-no-change rerun, the affected OCID list is empty. No warehouse promotion is
-inferred from this plan.
+versions, affected OCIDs and possible conflicting release identities. A durable `pending-promotion.json` journal is saved **before** the SQLite
+import, so an interrupted run preserves the affected-OCID list even when
+the records have already landed. Resuming the same window reuses that
+journal rather than recalculating a misleading zero-change delta. A new
+window with no new release versions still produces an empty delta. The
+journal remains pending: **neither the local receipt nor a zero-change
+rerun acknowledges downstream warehouse publication**. No warehouse
+promotion is inferred from this plan.
 
 ## Safeguards and limits
 
@@ -58,6 +63,10 @@ inferred from this plan.
 - A complete *update window* does not imply complete lifetime history for
   the affected procurement processes.
 - No BigQuery dataset or previously deployed dbt model is changed.
+- If a saved journal disagrees with the requested window or database,
+  execution stops for inspection instead of attempting an unsafe recovery.
+- Run only one worker per database. An atomic downstream acknowledgement,
+  scheduling and cross-worker locking are not yet implemented.
 - Do **not** point the one-time `deploy_ocds_dbt_sandbox --execute` command
   at an existing dataset. It is designed to create views in an empty
   destination, not implement incremental refresh.
