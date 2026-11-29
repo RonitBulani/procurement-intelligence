@@ -1,6 +1,7 @@
-"""Check the 2025 procurement CSV exports and optionally load isolated BigQuery tables.
+"""Check the two procurement CSVs before using them in BigQuery.
 
-This script never writes to the existing procurement_raw tables.
+The normal run only checks local files. Loading is optional and uses a separate
+staging dataset, so the tables behind the current report stay untouched.
 """
 
 from __future__ import annotations
@@ -18,12 +19,17 @@ MAIN_COLUMNS = {
     "tender_techniques_hasDynamicPurchasingSystem",
 }
 AWARD_COLUMNS = {"main_ocid", "value_amount", "date"}
+# Figures from the extract used to build the original Power BI report.
+# New downloads can differ, so these are comparison points rather than hard limits.
 BASELINE = {
-    "main_rows": 50265,
-    "award_rows": 60344,
-    "missing_amount_rows": 54663,
-    "missing_date_rows": 54687,
+    "main_rows": 50_265,
+    "award_rows": 60_344,
+    "missing_amount_rows": 54_663,
+    "missing_date_rows": 54_687,
 }
+
+# These datasets already serve the project. The loader should never write to them.
+PROTECTED_DATASETS = {"procurement_raw", "procurement_analytics", "procurement_dbt_dev"}
 
 
 def checksum(path: Path) -> str:
@@ -36,7 +42,7 @@ def checksum(path: Path) -> str:
 
 def scan_csv(path: Path, required: set[str], identifier: str,
              missing_columns: tuple[str, ...] = ()) -> dict:
-    """Read the full CSV, retaining identifiers only for validation."""
+    """Count records and collect IDs so the two CSVs can be checked together."""
     if not path.is_file():
         raise ValueError(f"File not found: {path}")
 
@@ -85,11 +91,14 @@ def audit(main_path: Path, awards_path: Path) -> tuple[dict, list[str]]:
         awards_path, AWARD_COLUMNS, "main_ocid",
         missing_columns=("value_amount", "date"),
     )
-    orphans = len(awards["identifiers"] - main["identifiers"])
+    unknown_ids = awards["identifiers"] - main["identifiers"]
     if main["duplicate_identifiers"]:
         raise ValueError(f"Duplicate main ocids: {main['duplicate_identifiers']}")
-    if orphans:
-        raise ValueError(f"Award rows reference {orphans} unknown main_ocids")
+    if unknown_ids:
+        raise ValueError(
+            f"Award CSV has {len(unknown_ids)} distinct process ID(s) "
+            "that aren't in the main CSV"
+        )
 
     stats = {
         "main_rows": main["rows"],
@@ -104,7 +113,7 @@ def audit(main_path: Path, awards_path: Path) -> tuple[dict, list[str]]:
     ]
     report = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
-        "note": "Blank CSV cells are counted as missing. Source files are not stored in Git.",
+        "note": "Only empty CSV cells count as missing. Keep source files outside Git.",
         "stats": stats,
         "original_extract_comparison": differences or ["All four counts match"],
         "files": {
@@ -115,9 +124,22 @@ def audit(main_path: Path, awards_path: Path) -> tuple[dict, list[str]]:
     return report, differences
 
 
+def check_staging_dataset(source_dataset: str, target_dataset: str) -> None:
+    """Catch a wrong destination before we connect to BigQuery."""
+    if (
+        source_dataset.casefold() == target_dataset.casefold()
+        or target_dataset.casefold() in PROTECTED_DATASETS
+    ):
+        raise ValueError(
+            "Choose a separate staging dataset. The existing raw, dbt and "
+            "reporting datasets are protected."
+        )
+
+
 def load_staging(project: str, source_dataset: str, target_dataset: str,
                  location: str, paths: dict[str, Path]) -> None:
-    """Copy the existing raw-table schemas into *new* isolated staging tables."""
+    """Load new staging tables with schemas taken from the existing raw tables."""
+    check_staging_dataset(source_dataset, target_dataset)
     try:
         from google.api_core.exceptions import NotFound
         from google.cloud import bigquery
@@ -126,8 +148,6 @@ def load_staging(project: str, source_dataset: str, target_dataset: str,
             "BigQuery library missing. Install requirements-ingest.txt first."
         ) from exc
 
-    if source_dataset == target_dataset:
-        raise ValueError("The staging dataset cannot be the existing raw dataset.")
     client = bigquery.Client(project=project, location=location)
     dataset = client.get_dataset(f"{project}.{target_dataset}")
     if dataset.location.lower() != location.lower():
