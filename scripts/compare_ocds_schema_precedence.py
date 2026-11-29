@@ -15,11 +15,13 @@ from scripts.build_candidate_ocds_schema import canonical_bytes, merge_patch
 from scripts.verify_ocds_schema_snapshot import audit_snapshot
 
 
-def normalize_validation_schema(value):
-    """Normalize documentation and singleton JSON Schema type arrays.
+def normalize_validation_schema(value, *, mapping=False):
+    """Ignore schema annotations without discarding fields named title/description.
 
-    Descriptions/titles are annotations, not validation constraints.
-    Do NOT normalize arbitrary arrays or other fields.
+    JSON Schema 'properties', 'definitions', and 'patternProperties' contain
+    maps of *names to schemas*, not schema keywords. These names are retained.
+    Other subschemas are visited recursively. Only singleton type arrays
+    are normalized; ordinary arrays (including enum and required) stay intact.
     """
     if isinstance(value, list):
         return [normalize_validation_schema(v) for v in value]
@@ -27,12 +29,16 @@ def normalize_validation_schema(value):
         return value
     out = {}
     for key, item in value.items():
-        if key in {"title", "description"}:
+        if not mapping and key in {"title", "description"}:
             continue
-        if key == "type" and isinstance(item, list) and len(item) == 1:
+        if not mapping and key == "type" and isinstance(item, list) and len(item) == 1:
             out[key] = normalize_validation_schema(item[0])
         else:
-            out[key] = normalize_validation_schema(item)
+            out[key] = normalize_validation_schema(
+                item, mapping=(not mapping and key in {
+                    "properties", "definitions", "patternProperties", "$defs"
+                })
+            )
     return out
 
 

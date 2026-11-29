@@ -19,6 +19,27 @@ class SchemaPrecedenceTests(unittest.TestCase):
         }}}
         self.assertEqual(normalize_validation_schema(value), expected)
 
+    def test_preserves_title_and_description_named_properties(self):
+        schema = {
+            "properties": {
+                "title": {"type": "string", "description": "annotation"},
+                "description": {"type": ["string"]},
+            },
+            "definitions": {
+                "description": {"title": "annotation", "type": "number"}
+            },
+        }
+        normalized = normalize_validation_schema(schema)
+        self.assertEqual(normalized["properties"]["title"], {"type": "string"})
+        self.assertEqual(normalized["properties"]["description"], {"type": "string"})
+        self.assertEqual(normalized["definitions"]["description"], {"type": "number"})
+
+    def test_difference_in_title_named_field_is_not_hidden(self):
+        first = {"properties": {"title": {"type": "string"}}}
+        second = {"properties": {"title": {"type": "number"}}}
+        self.assertNotEqual(normalize_validation_schema(first),
+                            normalize_validation_schema(second))
+
     def test_dependency_respecting_orders_preserve_semantics(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
