@@ -132,4 +132,4 @@ sqlfluff lint models tests
 
 The biggest limitation is the source data itself: most award values and dates are missing, some processes have many award rows, and normalised buyer IDs don't necessarily identify distinct organisations. This makes process counts and reporting completeness much more defensible than spending estimates.
 
-There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI `.pbix` file isn't in this repository. Those are the next areas I'd like to improve.
+The source download and workbook export are still manual. I've added a [CSV audit and optional staging loader](docs/ingestion.md) so future exports can be checked and loaded without overwriting the existing raw tables, but it hasn't replaced the original ingestion process. GitHub CI still doesn't run warehouse-backed tests, and the Power BI `.pbix` file isn't in this repository.
