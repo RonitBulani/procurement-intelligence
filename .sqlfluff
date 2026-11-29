@@ -1,0 +1,13 @@
+[sqlfluff]
+dialect = bigquery
+templater = jinja
+rules = CP01, AM04
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+
+[sqlfluff:templater:jinja:macros]
+dbt_source = {% macro source(source_name, table) %}{{ source_name }}_{{ table }}{% endmacro %}
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper

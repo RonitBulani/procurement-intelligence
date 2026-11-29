@@ -23,11 +23,14 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
           python -m pip check
 
       - name: Prepare offline dbt profile
@@ -42,3 +45,6 @@ jobs:
           dbt parse --no-partial-parse
           dbt ls --resource-type model
           dbt ls --resource-type test
+
+      - name: Lint SQL
+        run: sqlfluff lint models tests
