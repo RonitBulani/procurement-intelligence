@@ -1,5 +1,7 @@
 """Tests for field-level differences between procurement extracts."""
 import csv
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +57,30 @@ class ExplainDifferencesTests(unittest.TestCase):
                 data["awards"]["missing_award_ids_still_in_downloaded_main"], ["a"]
             )
             self.assertEqual(data["awards"]["missing_award_ids_also_missing_from_main"], 0)
+
+    def test_direct_script_invocation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old_main, new_main = root / "old-main.csv", root / "new-main.csv"
+            old_awards, new_awards = root / "old-awards.csv", root / "new-awards.csv"
+            write_rows(old_main, ["ocid"], [["a"]])
+            write_rows(new_main, ["ocid"], [["a"]])
+            write_rows(old_awards, ["main_ocid"], [["a"]])
+            write_rows(new_awards, ["main_ocid"], [["a"]])
+            script = Path(__file__).resolve().parents[1] / "scripts" / "inspect_extract_differences.py"
+            result = subprocess.run(
+                [
+                    sys.executable, str(script),
+                    "--original-main", str(old_main),
+                    "--original-awards", str(old_awards),
+                    "--downloaded-main", str(new_main),
+                    "--downloaded-awards", str(new_awards),
+                ],
+                capture_output=True, text=True, check=False,
+                cwd=root,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"changed_processes": []', result.stdout)
 
     def test_rejects_duplicate_main_id(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -11,7 +11,11 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from scripts.compare_procurement_extracts import read_rows
+# Support both `python scripts/inspect_extract_differences.py` and `python -m scripts.inspect_extract_differences`.
+if __package__:
+    from .compare_procurement_extracts import read_rows
+else:
+    from compare_procurement_extracts import read_rows
 
 
 def explain_differences(
