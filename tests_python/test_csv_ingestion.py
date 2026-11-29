@@ -3,13 +3,19 @@
 import csv
 import tempfile
 import unittest
+import sys
+import types
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from scripts.load_procurement_csv import (
     MAIN_COLUMNS,
     audit,
     check_staging_dataset,
     scan_csv,
+    validate_headers,
+    verify_loaded_count,
+    load_staging,
 )
 
 
@@ -84,6 +90,92 @@ class CsvAuditTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "malformed row"):
             scan_csv(bad_csv, MAIN_COLUMNS, "ocid")
+
+    def test_duplicate_and_blank_headers(self):
+        for headers, error in [
+            (["ocid", "ocid"], "duplicated"),
+            (["ocid", "  "], "blank"),
+        ]:
+            with self.subTest(headers=headers):
+                with self.assertRaisesRegex(ValueError, error):
+                    validate_headers(headers, {"ocid"}, "bad.csv")
+
+    def test_empty_csv_rejected(self):
+        empty = self.write_csv("empty.csv", MAIN_HEADERS, [])
+        with self.assertRaisesRegex(ValueError, "no data rows"):
+            scan_csv(empty, MAIN_COLUMNS, "ocid")
+
+    def test_invalid_utf8_rejected(self):
+        invalid = self.root / "invalid.csv"
+        invalid.write_bytes(b"ocid\\n\\xff\\n".decode("unicode_escape").encode("latin-1"))
+        with self.assertRaisesRegex(ValueError, "invalid UTF-8"):
+            scan_csv(invalid, {"ocid"}, "ocid")
+
+    def test_multiline_quoted_field_supported(self):
+        csv_path = self.write_csv("multiline.csv", MAIN_HEADERS, [
+            ["one", "BUYER", "Buyer", "Tender\\ncontinued", "complete", "goods", "false"]
+        ])
+        self.assertEqual(scan_csv(csv_path, MAIN_COLUMNS, "ocid")["rows"], 1)
+
+    def test_loaded_count_verification(self):
+        verify_loaded_count("main_2025", 2, 2)
+        with self.assertRaisesRegex(ValueError, "loaded 1 rows but audited 2"):
+            verify_loaded_count("main_2025", 2, 1)
+
+    def test_staging_checks_existing_table_before_upload(self):
+        main_path = self.main_csv()
+        client = MagicMock()
+        client.get_dataset.return_value.location = "europe-west2"
+        client.get_table.return_value = MagicMock()
+        bigquery = types.ModuleType("google.cloud.bigquery")
+        bigquery.Client = MagicMock(return_value=client)
+        api_errors = types.ModuleType("google.api_core.exceptions")
+        api_errors.NotFound = type("NotFound", (Exception,), {})
+        google = types.ModuleType("google")
+        google.__path__ = []
+        cloud = types.ModuleType("google.cloud")
+        cloud.__path__ = []
+        api_core = types.ModuleType("google.api_core")
+        api_core.__path__ = []
+        with patch.dict(sys.modules, {
+            "google": google, "google.cloud": cloud,
+            "google.cloud.bigquery": bigquery,
+            "google.api_core": api_core,
+            "google.api_core.exceptions": api_errors,
+        }):
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                load_staging(
+                    "demo", "procurement_raw", "procurement_ingest_dev",
+                    "europe-west2", {"main_2025": main_path},
+                )
+        client.load_table_from_file.assert_not_called()
+
+    def test_wrong_region_blocks_upload(self):
+        main_path = self.main_csv()
+        client = MagicMock()
+        client.get_dataset.return_value.location = "US"
+        bigquery = types.ModuleType("google.cloud.bigquery")
+        bigquery.Client = MagicMock(return_value=client)
+        api_errors = types.ModuleType("google.api_core.exceptions")
+        api_errors.NotFound = type("NotFound", (Exception,), {})
+        google = types.ModuleType("google")
+        google.__path__ = []
+        cloud = types.ModuleType("google.cloud")
+        cloud.__path__ = []
+        api_core = types.ModuleType("google.api_core")
+        api_core.__path__ = []
+        with patch.dict(sys.modules, {
+            "google": google, "google.cloud": cloud,
+            "google.cloud.bigquery": bigquery,
+            "google.api_core": api_core,
+            "google.api_core.exceptions": api_errors,
+        }):
+            with self.assertRaisesRegex(ValueError, "not europe-west2"):
+                load_staging(
+                    "demo", "procurement_raw", "procurement_ingest_dev",
+                    "europe-west2", {"main_2025": main_path},
+                )
+        client.load_table_from_file.assert_not_called()
 
 
 if __name__ == "__main__":

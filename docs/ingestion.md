@@ -71,3 +71,18 @@ After loading, compare the new staging table counts and missing-value totals wit
 - Checking source column types and reviewing changes to the extract before using it for dbt.
 
 The original workbook checksum and download timestamp weren't recorded when the project began, so this script cannot reconstruct them retroactively. It can record checksums for the exports used from now on.
+
+## Additional ingestion safeguards
+
+The CSV audit now rejects empty exports, blank or repeated headers, invalid UTF-8
+content, and malformed rows before any optional upload. Quoted multiline fields
+are supported. Uploading still requires an explicit `--load-staging` flag.
+
+The loader checks that each newly loaded BigQuery table has the same number of
+rows as the audited CSV. A mismatch causes a failed run and needs manual review;
+the staging table is **not** automatically deleted or retried. The preflight
+also checks destination-table existence and dataset region before any load starts.
+
+Offline unit tests use mocked BigQuery clients to check destination protection
+and region checks. They do not prove that a live BigQuery upload has succeeded.
+The original reporting datasets and Power BI connections remain unchanged.
