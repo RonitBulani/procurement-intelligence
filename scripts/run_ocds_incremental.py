@@ -7,11 +7,13 @@ A complete API window is required before releases are promoted into SQLite.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from scripts.collect_ocds_updates import collect, start_url
 from scripts.store_ocds_releases import import_pages
@@ -53,10 +55,48 @@ def run_window(
             "cloud_changes": False,
         }
 
-    # import_pages validates every saved page and its checksum before writing.
-    # SQLite records versions by (ocid, release_id, payload_sha256), so a
-    # completed-window rerun does not duplicate release versions.
-    delta = plan_changes(directory, database)
+    # Persist the pre-import delta: after an interrupted SQLite write, a
+    # freshly computed delta could incorrectly report no new changes.
+    identity = {
+        "window": str(directory.resolve()),
+        "database": str(database.resolve()),
+        "updated_from": updated_from,
+        "updated_to": updated_to,
+        "pages": [{"file": p["file"], "sha256": p["sha256"]}
+                  for p in state["pages"]],
+    }
+    identity_sha256 = hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    journal_path = directory / "pending-promotion.json"
+    report_path = directory / "local-run-report.json"
+    if journal_path.exists():
+        pending = json.loads(journal_path.read_text(encoding="utf-8"))
+        if (pending.get("schema_version") != 1
+                or pending.get("identity_sha256") != identity_sha256
+                or pending.get("identity") != identity
+                or not isinstance(pending.get("delta"), dict)
+                or pending["delta"].get("status") != "LOCAL_DELTA_PLAN"):
+            raise ValueError("Saved promotion journal differs from verified window; stop for review")
+        delta = pending["delta"]
+    else:
+        if report_path.exists():
+            raise ValueError("Legacy run report without promotion journal; stop for review")
+        delta = plan_changes(directory, database)
+        pending = {
+            "schema_version": 1,
+            "identity": identity,
+            "identity_sha256": identity_sha256,
+            "delta": delta,
+            "status": "PENDING_DOWNSTREAM_PROMOTION",
+        }
+        with journal_path.open("xb") as handle:
+            handle.write((json.dumps(pending, indent=2) + "\\n").encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    # Revalidate raw pages before every SQLite import. Keep this journal
+    # until future warehouse logic explicitly acknowledges the delta.
     imported = import_pages(directory, database, allow_partial=False)
     result = {
         "status": "COMPLETE_LOCAL_LANDING",
@@ -70,22 +110,24 @@ def run_window(
         "cloud_changes": False,
         "next_action": "Review and validate affected OCIDs before any warehouse refresh",
     }
-    # Report only a successful local promotion. Write atomically, also on
-    # idempotent resumes; the raw page checkpoints are never replaced.
-    report_path = directory / "local-run-report.json"
-    temporary = directory / "local-run-report.tmp"
-    if temporary.exists():
-        raise ValueError("An unfinished run-report temp file exists; inspect it")
-    with temporary.open("x", encoding="utf-8") as handle:
-        json.dump(
-            {**result, "reported_utc": datetime.now(timezone.utc).isoformat()},
-            handle,
-            indent=2,
-        )
-        handle.write("\n")
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, report_path)
+    # A local receipt is not a warehouse publication acknowledgement.
+    # Unique temporary report files allow retry after interrupted writes.
+    if not report_path.exists():
+        temporary = directory / ("local-run-report-" + uuid4().hex + ".tmp")
+        try:
+            with temporary.open("x", encoding="utf-8") as handle:
+                json.dump(
+                    {**result, "reported_utc": datetime.now(timezone.utc).isoformat()},
+                    handle,
+                    indent=2,
+                )
+                handle.write("\\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, report_path)
+        finally:
+            temporary.unlink(missing_ok=True)
+    result["pending_downstream_promotion"] = True
     return result
 
 
