@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.run_ocds_incremental import run_window, window_name
 
@@ -43,9 +44,60 @@ class IncrementalPipelineTests(unittest.TestCase):
                 fetcher=lambda _url: self.fail("Should not fetch a completed window"),
             )
             self.assertEqual(repeated["landing"]["new_release_versions"], 0)
-            self.assertEqual(repeated["delta"]["affected_ocids"], [])
-            self.assertEqual(repeated["delta"]["new_release_versions"], 0)
+            self.assertEqual(repeated["delta"]["affected_ocids"], ["ocds-test-001"])
+            self.assertEqual(repeated["delta"]["new_release_versions"], 1)
             self.assertEqual(repeated["landing"]["new_pages_imported"], 0)
+
+    def test_crash_after_import_preserves_delta_on_resume(self):
+        from scripts.store_ocds_releases import import_pages as real_import
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / window_name(self.FROM, self.TO)
+            database = root / "landing.sqlite"
+
+            def crash_after_import(*args, **kwargs):
+                real_import(*args, **kwargs)
+                raise RuntimeError("Simulated crash after SQLite import")
+
+            with patch("scripts.run_ocds_incremental.import_pages", crash_after_import):
+                with self.assertRaisesRegex(RuntimeError, "Simulated crash"):
+                    run_window(
+                        self.FROM, self.TO, directory=directory,
+                        database=database, max_pages=2,
+                        fetcher=lambda _url: self.page(),
+                    )
+
+            self.assertTrue((directory / "pending-promotion.json").is_file())
+            self.assertFalse((directory / "local-run-report.json").exists())
+            restored = run_window(
+                self.FROM, self.TO, directory=directory, database=database,
+                max_pages=2, resume=True,
+                fetcher=lambda _url: self.fail("Resume must reuse raw pages"),
+            )
+            self.assertEqual(restored["landing"]["new_release_versions"], 0)
+            self.assertEqual(restored["delta"]["affected_ocids"], ["ocds-test-001"])
+            self.assertEqual(restored["delta"]["new_release_versions"], 1)
+            self.assertTrue(restored["pending_downstream_promotion"])
+            self.assertTrue((directory / "local-run-report.json").exists())
+
+    def test_tampered_journal_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / window_name(self.FROM, self.TO)
+            database = root / "landing.sqlite"
+            run_window(
+                self.FROM, self.TO, directory=directory, database=database,
+                max_pages=2, fetcher=lambda _url: self.page(),
+            )
+            journal_path = directory / "pending-promotion.json"
+            journal = json.loads(journal_path.read_text(encoding="utf-8"))
+            journal["identity_sha256"] = "tampered"
+            journal_path.write_text(json.dumps(journal), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "promotion journal"):
+                run_window(
+                    self.FROM, self.TO, directory=directory, database=database,
+                    max_pages=2, resume=True,
+                )
 
     def test_partial_window_not_promoted_then_resumes(self):
         with tempfile.TemporaryDirectory() as temp:
