@@ -31,7 +31,9 @@ process counts, award-record coverage, buyers and missing-data rates.
 
 The later Python ingestion tool checks CSV structure, process IDs, missing
 values and checksums. It can load files to a separate staging dataset, but
-it does **not** update the original reporting tables automatically.
+it does **not** update the original reporting tables automatically. In the
+dbt model graph, `dim_buyer` and `int_procurement_award_counts` both depend on
+`stg_procurement_main`; the intermediate model also reads raw award records.
 
 ## Questions worth practising
 

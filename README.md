@@ -41,24 +41,35 @@ It's also worth separating **an award record being present** from a contract act
 
 ## How the project works
 
-The raw data came from the publication's `main` and `awards` worksheets. I exported these to CSV and loaded them into two BigQuery tables. That import step is still manual.
+The original data came from the publication's `main` and `awards` worksheets, which I exported to CSV and loaded into `procurement_raw`. The workbook download and export remain manual. I later added a CSV audit and an optional loader, tested against a **separate staging dataset**; it does not automatically update the reporting data.
 
 ```text
-Find a Tender 2025 extract
-        |
-        v
+2025 Find a Tender workbook
+          |
+          | manual CSV export and original load
+          v
 BigQuery: procurement_raw
-        |
-        +-- main_2025 --> stg_procurement_main --> dim_buyer
-        |                           |
-        |                           v
-        +-- awards_2025 --> int_procurement_award_counts
-                                        |
-                                        v
-                                fact_procurement
+    |                     |
+    | main_2025           | awards_2025
+    v                     |
+stg_procurement_main      |
+    |                     |
+    +----> dim_buyer      |
+    |                     |
+    +-----+---------------+
+          v
+int_procurement_award_counts
+          |
+          v
+    fact_procurement
 
-dbt reporting views: procurement_dbt_dev
-  dim_buyer + fact_procurement --> Power BI Desktop (local)
+dim_buyer + fact_procurement
+          |
+          v
+Power BI Desktop (local)
+
+Separate validation path:
+CSV exports --> Python audit --> procurement_ingest_dev (staging only)
 ```
 
 Both Power BI queries now read from `procurement_dbt_dev`, using the `fact_procurement` and `dim_buyer` dbt views. I originally built the report using separate `procurement_analytics` views, then changed the Power Query connections after reconciling the fact-model columns. The report remains a local `.pbix` file.
