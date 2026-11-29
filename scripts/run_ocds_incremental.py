@@ -14,6 +14,7 @@ from pathlib import Path
 
 from scripts.collect_ocds_updates import collect, start_url
 from scripts.store_ocds_releases import import_pages
+from scripts.plan_ocds_incremental_changes import plan_changes
 
 
 def window_name(updated_from: str, updated_to: str) -> str:
@@ -54,6 +55,7 @@ def run_window(
     # import_pages validates every saved page and its checksum before writing.
     # SQLite records versions by (ocid, release_id, payload_sha256), so a
     # completed-window rerun does not duplicate release versions.
+    delta = plan_changes(directory, database)
     imported = import_pages(directory, database, allow_partial=False)
     result = {
         "status": "COMPLETE_LOCAL_LANDING",
@@ -63,6 +65,7 @@ def run_window(
         "pages": len(state["pages"]),
         "releases": state["total_releases"],
         "landing": imported,
+        "delta": delta,
         "cloud_changes": False,
         "next_action": "Review and validate affected OCIDs before any warehouse refresh",
     }
