@@ -62,3 +62,29 @@ Before any later BigQuery write, check project access, cost implications,
 destination protection and data retention. Existing `procurement_raw`,
 `procurement_dbt_dev`, `procurement_analytics` and Power BI connections
 must remain untouched until a separate reconciliation is approved.
+
+## Comparing the original and downloaded 2025 extracts
+
+The downloaded archive passed the basic CSV audit on 29 November 2026,
+but it contains **50,192 process rows and 60,005 award rows**, compared
+with **50,265 and 60,344** in the original reporting extract.
+The audit is not evidence that one source version supersedes the other.
+
+The read-only comparison tool reports IDs present in only one extract,
+changed process records and changed award-row multisets. It does not
+replace the originals or write to BigQuery:
+
+```powershell
+python scripts/compare_procurement_extracts.py `
+  --original-main "E:\\procurement-intelligence\\procurement_intelligence\\main_2025.csv" `
+  --original-awards "E:\\procurement-intelligence\\procurement_intelligence\\awards_2025.csv" `
+  --downloaded-main "local_sources\\2025\\main.csv" `
+  --downloaded-awards "local_sources\\2025\\awards.csv" `
+  --output "local_audits\\extract-comparison-2025.json"
+```
+
+Award records are compared as a multiset of row fingerprints per process,
+not by assuming a unique award ID. Counts of added or removed row
+*versions* are not counts of new or cancelled contracts. If source
+columns differ, only shared columns are compared and the differences
+in headers are listed for review.
