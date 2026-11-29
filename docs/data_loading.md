@@ -2,7 +2,7 @@
 
 The dbt models need two BigQuery tables before they can run. I originally prepared these from a 2025 UK Find a Tender workbook, using the `main` and `awards` sheets. I exported the sheets to CSV and loaded them into BigQuery by hand.
 
-I haven't turned that into a repeatable ingestion script yet, so this guide explains what the models expect and how to check the data after loading it.
+The original workbook download and CSV export are still manual. I have since added a [CSV audit and optional staging loader](ingestion.md) to check the exports and test an isolated BigQuery load. This guide explains what the dbt models expect and how to check the data after loading it.
 
 ## Where the data came from
 

@@ -1,0 +1,25 @@
+-- Inactive blueprint. This is one row per existing source processes key.
+{{ config(materialized='view') }}
+SELECT ocid,
+ buyer_id,
+ buyer_name,
+ tender_id,
+ title AS tender_title,
+ tender_status,
+ procurement_method,
+ main_procurement_category,
+ top_level_classification_scheme,
+ top_level_classification_id,
+ source_release_versions,
+ first_available_release_at_utc,
+ last_available_release_at_utc,
+ amount_decimal AS published_tender_net_text,
+amount_gross_decimal AS published_tender_gross_text,
+SAFE_CAST(amount_decimal AS NUMERIC) AS published_tender_net_numeric,
+SAFE_CAST(amount_gross_decimal AS NUMERIC) AS published_tender_gross_numeric,
+currency AS published_tender_currency,
+ amount_decimal IS NOT NULL AS has_published_tender_net,
+ value_kind,
+ source_file,
+ source_json_pointer
+FROM {{ source('procurement_ocds_v1_landing', 'processes') }}
