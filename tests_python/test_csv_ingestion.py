@@ -1,11 +1,16 @@
-"""Small local tests for the CSV audit; no Google Cloud account needed."""
+"""Check the CSV audit without needing a Google Cloud connection."""
 
 import csv
 import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.load_procurement_csv import audit, scan_csv, MAIN_COLUMNS
+from scripts.load_procurement_csv import (
+    MAIN_COLUMNS,
+    audit,
+    check_staging_dataset,
+    scan_csv,
+)
 
 
 MAIN_HEADERS = [
@@ -46,15 +51,26 @@ class CsvAuditTests(unittest.TestCase):
         self.assertEqual(report["stats"]["missing_amount_rows"], 1)
         self.assertEqual(report["stats"]["missing_date_rows"], 1)
         self.assertEqual(len(report["files"]["main"]["sha256"]), 64)
-        self.assertTrue(differences)  # fixtures intentionally differ from baseline
+        # These two-record fixtures should not match the 2025 reference counts.
+        self.assertTrue(differences)
 
     def test_main_ocid_must_be_unique(self):
         with self.assertRaisesRegex(ValueError, "Duplicate main ocids"):
             audit(self.main_csv(("one", "one")), self.awards_csv())
 
     def test_awards_cannot_reference_missing_procurement(self):
-        with self.assertRaisesRegex(ValueError, "unknown main_ocids"):
+        with self.assertRaisesRegex(ValueError, "aren\'t in the main CSV"):
             audit(self.main_csv(), self.awards_csv((("unknown", "1", ""),)))
+
+    def test_staging_cannot_target_existing_datasets(self):
+        for dataset in ("procurement_raw", "procurement_analytics", "procurement_dbt_dev"):
+            with self.subTest(dataset=dataset):
+                with self.assertRaisesRegex(ValueError, "protected"):
+                    check_staging_dataset("procurement_raw", dataset)
+
+    def test_staging_cannot_target_source_dataset(self):
+        with self.assertRaisesRegex(ValueError, "separate staging"):
+            check_staging_dataset("other_source", "other_source")
 
     def test_required_headers(self):
         short_csv = self.write_csv("bad.csv", ["ocid"], [["one"]])
