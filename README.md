@@ -2,25 +2,13 @@
 
 **BigQuery · dbt · SQL · Power BI · GitHub Actions**
 
-I used a 2025 extract of UK Find a Tender data to explore procurement activity and how complete the underlying records really are. The project started with a fairly simple question: what can we report confidently when so many award records have no amount or date?
+I used a 2025 extract of UK Find a Tender data to examine procurement activity and the completeness of the underlying records. The central question was what the data could support when many award records lacked amounts or dates.
 
-I loaded the data into BigQuery, built a small set of reporting models with dbt, and added tests to check that the results were consistent. I also built a two-page Power BI report for exploring the data. The report is still local, but the SQL models, tests and GitHub Actions checks are here.
+I loaded the data into BigQuery, built four dbt models and a two-page Power BI report, and checked the reporting figures against the earlier analytical views. I also added a Python CSV audit and tested an upload to a separate BigQuery staging dataset.
 
-## What this project demonstrates
+This is an analytics-engineering project, not an estimate of total contract spending. The source download and workbook export remain manual, and the Power BI report runs locally.
 
-This is an analytics-engineering project rather than a contract-spend estimate.
-I took a public procurement extract, modelled processes and award records at
-their appropriate levels, checked the results against the earlier reporting
-views and built a Power BI report around measures the data can support.
-
-The main engineering work includes SQL transformations in dbt, checks for
-identifiers and record-count consistency, local CI validation, and a Python
-CSV audit with a tested load to an isolated BigQuery staging dataset. I have
-kept the limitations visible: reporting is based on one 2025 extract, many
-award values and dates are missing, and the workbook-to-CSV step is manual.
-
-For a short technical walkthrough and interview questions, see
-[Explaining the project](docs/project_walkthrough.md).
+For the implementation and interview questions, see [Explaining the project](docs/project_walkthrough.md).
 
 ## The data
 
@@ -106,11 +94,17 @@ This page shows how many procurement processes and award records are in the extr
 
 ![Market Overview dashboard](docs/images/market-overview.png)
 
+[View the Market Overview screenshot at full size](docs/images/market-overview.png)
+
 ### Data Quality
 
 The missing values were one of the most interesting parts of the analysis. This page shows how often award amounts, dates and procurement categories are reported, including the differences between procurement categories. For example, only **9.4% of award records** have a reported amount.
 
 ![Data Quality dashboard](docs/images/data-quality.png)
+
+[View the Data Quality screenshot at full size](docs/images/data-quality.png)
+
+The `Unknown` category represents records without a reported procurement category. Its higher award-amount reporting rate is a completeness measure within that group, not evidence that those procurements have better data overall or higher contract values.
 
 I captured these screenshots before switching the report to the dbt views. After changing both Power Query connections, I checked that the Market Overview and Data Quality KPIs and the category reporting rates still matched. The Top 10 contracting authorities chart deliberately ignores the authority slicer so it can stay useful for comparisons.
 
