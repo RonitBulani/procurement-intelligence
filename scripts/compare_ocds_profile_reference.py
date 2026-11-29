@@ -57,53 +57,86 @@ def prepare_local_inputs(snapshot: Path, tmp: Path):
     }, paths
 
 
+
 def compare_reference(snapshot: Path):
+    """Compare using the reference merger with only verified, cached patch bytes."""
     try:
         from ocdsextensionregistry import ProfileBuilder
-        from ocdsextensionregistry.exceptions import ExtensionWarning
+        from ocdsextensionregistry.extension_version import ExtensionVersion
         from importlib.metadata import version
+        from unittest.mock import patch as monkeypatch
     except ImportError as exc:
-        raise RuntimeError(
-            "Install the pinned optional reference tool: "
-            "python -m pip install ocdsextensionregistry==0.7.0"
-        ) from exc
+        raise RuntimeError("Install ocdsextensionregistry==0.7.0") from exc
     installed = version("ocdsextensionregistry")
     if installed != "0.7.0":
         raise ValueError(f"Expected ocdsextensionregistry 0.7.0, found {installed}")
-    with tempfile.TemporaryDirectory() as tmp:
-        core, metadata, patches, paths = prepare_local_inputs(snapshot, Path(tmp))
-        # file:// URIs work on Windows; raw C: paths are mistaken for URL schemes.
-        # Treat skipped-extension warnings as hard failures.
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", ExtensionWarning)
-            reference = ProfileBuilder("1__1__5", paths).patched_release_schema(schema=core)
-        order_a = topological_order(metadata)
-        order_b = topological_order(metadata, reverse=True)
-        local_a = build_in_order(core, metadata, patches, order_a)
-        local_b = build_in_order(core, metadata, patches, order_b)
-    if not isinstance(reference, dict):
-        raise ValueError("Reference builder did not return a schema object")
-    if normalize_validation_schema(reference) == normalize_validation_schema(core):
-        raise ValueError("Reference builder returned unchanged core schema; patches not applied")
-    normalized = normalize_validation_schema(reference)
-    ref_digest = hashlib.sha256(canonical_bytes(normalized)).hexdigest()
-    digests = [
-        hashlib.sha256(canonical_bytes(normalize_validation_schema(obj))).hexdigest()
-        for obj in (local_a, local_b)
-    ]
-    matched = ref_digest in digests
+
+    audit_snapshot(snapshot)
+    manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
+    assets = {
+        item["source_url"]: (item["kind"], (snapshot / item["file"]).read_bytes())
+        for item in manifest["files"]
+    }
+    core = [json.loads(raw) for kind, raw in assets.values() if kind == "core"][0]
+    metadata = {
+        url: json.loads(raw) for url, (kind, raw) in assets.items() if kind == "metadata"
+    }
+    patches = {
+        url: raw.decode("utf-8") for url, (kind, raw) in assets.items() if kind == "patch"
+    }
+    patch_objects = {url: json.loads(raw) for url, raw in patches.items()}
+    required = {
+        urljoin(url, "release-schema.json")
+        for url, data in metadata.items()
+        if "release-schema.json" in data.get("schemas", [])
+    }
+
+    def reference_for(order):
+        accessed = []
+        def offline_remote(extension, name, default=None):
+            if name != "release-schema.json":
+                raise ValueError(f"Unexpected reference file request: {name}")
+            url = extension.get_url(name)
+            if url in patches:
+                accessed.append(url)
+                return patches[url]
+            origin = extension.get_url("extension.json")
+            if origin in metadata and name not in metadata[origin].get("schemas", []):
+                return "{}" if default is None else default
+            raise ValueError(f"Missing verified reference patch: {url}")
+        # The original ProfileBuilder uses HTTP-only ExtensionVersion.remote.
+        # Override that single method only during the in-memory comparison.
+        with monkeypatch.object(ExtensionVersion, "remote", offline_remote):
+            reference = ProfileBuilder("1__1__5", order).patched_release_schema(
+                schema=json.loads(json.dumps(core))
+            )
+        if set(accessed) != required or len(accessed) != len(required):
+            raise ValueError("The reference builder did not use every required patch once")
+        return reference, len(accessed)
+
+    def digest(value):
+        return hashlib.sha256(canonical_bytes(normalize_validation_schema(value))).hexdigest()
+
+    order_a = topological_order(metadata)
+    order_b = topological_order(metadata, reverse=True)
+    reference_a, used_a = reference_for(order_a)
+    reference_b, used_b = reference_for(order_b)
+    local_a = build_in_order(core, metadata, patch_objects, order_a)
+    local_b = build_in_order(core, metadata, patch_objects, order_b)
+    ref_hashes = [digest(reference_a), digest(reference_b)]
+    local_hashes = [digest(local_a), digest(local_b)]
+    matched = ref_hashes == local_hashes
     return {
         "status": "REFERENCE_NORMALIZED_MATCH" if matched else "REFERENCE_DIFFERENCE",
         "reference_library": f"ocdsextensionregistry=={installed}",
         "extension_count": len(metadata),
-        "reference_normalized_sha256": ref_digest,
-        "local_normalized_sha256_a": digests[0],
-        "local_normalized_sha256_b": digests[1],
+        "release_patches_consumed_a": used_a,
+        "release_patches_consumed_b": used_b,
+        "reference_normalized_hashes": ref_hashes,
+        "local_normalized_hashes": local_hashes,
         "match": matched,
-        "note": "Local-only test using temporary extension directories and "
-                "dependencies omitted from temporary metadata because the full closure "
-                "is explicitly included. This is an independent library algorithm check, "
-                "NOT a proof of exact historical publisher extension versions.",
+        "note": "Reference merger uses verified offline patch bytes, not live URLs; "
+                "historical publisher schema version remains unverified.",
     }
 
 

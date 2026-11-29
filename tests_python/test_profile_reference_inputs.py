@@ -12,6 +12,13 @@ from tests_python.test_candidate_schema_build import fixture
 
 
 class ReferenceComparisonInputTests(unittest.TestCase):
+    def test_cached_source_fixture_stays_verified(self):
+        from scripts.verify_ocds_schema_snapshot import audit_snapshot
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            fixture(folder)
+            self.assertEqual(audit_snapshot(folder)["status"], "PASS")
+
     def test_local_materialization_preserves_original_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
