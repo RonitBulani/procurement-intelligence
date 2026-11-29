@@ -1,0 +1,130 @@
+"""Run one bounded OCDS update window through collection and local release storage.
+
+Safe by default: without --execute, only prints a plan. Execution never modifies
+BigQuery, dbt views, the original 2025 datasets, or the Power BI report.
+A complete API window is required before releases are promoted into SQLite.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+from scripts.collect_ocds_updates import collect, start_url
+from scripts.store_ocds_releases import import_pages
+
+
+def window_name(updated_from: str, updated_to: str) -> str:
+    # start_url validates both timestamps and their order.
+    start_url(updated_from, updated_to, 100)
+    return updated_from.replace(":", "-") + "__" + updated_to.replace(":", "-")
+
+
+def run_window(
+    updated_from: str,
+    updated_to: str,
+    *,
+    directory: Path,
+    database: Path,
+    max_pages: int,
+    page_limit: int = 100,
+    resume: bool = False,
+    fetcher=None,
+) -> dict:
+    """Collect, require a complete checkpoint, then import; do not run cloud writes."""
+    if max_pages < 1:
+        raise ValueError("max-pages must be positive")
+    start_url(updated_from, updated_to, page_limit)
+    kwargs = {"limit": page_limit, "max_pages": max_pages, "resume": resume}
+    if fetcher is not None:
+        kwargs["fetcher"] = fetcher
+    state = collect(updated_from, updated_to, directory, **kwargs)
+    if not state["completed"]:
+        return {
+            "status": "INCOMPLETE_NOT_PROMOTED",
+            "pages": len(state["pages"]),
+            "releases": state["total_releases"],
+            "window": directory.as_posix(),
+            "next_action": "Resume with --execute --resume and the same window",
+            "cloud_changes": False,
+        }
+
+    # import_pages validates every saved page and its checksum before writing.
+    # SQLite records versions by (ocid, release_id, payload_sha256), so a
+    # completed-window rerun does not duplicate release versions.
+    imported = import_pages(directory, database, allow_partial=False)
+    result = {
+        "status": "COMPLETE_LOCAL_LANDING",
+        "window": directory.as_posix(),
+        "updated_from": updated_from,
+        "updated_to": updated_to,
+        "pages": len(state["pages"]),
+        "releases": state["total_releases"],
+        "landing": imported,
+        "cloud_changes": False,
+        "next_action": "Review and validate affected OCIDs before any warehouse refresh",
+    }
+    # Report only a successful local promotion. Write atomically, also on
+    # idempotent resumes; the raw page checkpoints are never replaced.
+    report_path = directory / "local-run-report.json"
+    temporary = directory / "local-run-report.tmp"
+    if temporary.exists():
+        raise ValueError("An unfinished run-report temp file exists; inspect it")
+    with temporary.open("x", encoding="utf-8") as handle:
+        json.dump(
+            {**result, "reported_utc": datetime.now(timezone.utc).isoformat()},
+            handle,
+            indent=2,
+        )
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, report_path)
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--updated-from", required=True)
+    parser.add_argument("--updated-to", required=True)
+    parser.add_argument("--max-pages", type=int, default=2)
+    parser.add_argument("--page-limit", type=int, default=100)
+    parser.add_argument("--output-root", type=Path, default=Path("local_sources/api_updates"))
+    parser.add_argument("--database", type=Path, default=Path("local_sources/ocds_releases.sqlite"))
+    parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    try:
+        name = window_name(args.updated_from, args.updated_to)
+        if args.max_pages < 1:
+            raise ValueError("max-pages must be positive")
+        start_url(args.updated_from, args.updated_to, args.page_limit)
+        directory = args.output_root / name
+        if args.resume and not args.execute:
+            raise ValueError("--resume requires --execute")
+        if not args.execute:
+            print(json.dumps({
+                "status": "DRY_RUN",
+                "window": str(directory),
+                "database": str(args.database),
+                "max_pages": args.max_pages,
+                "page_limit": args.page_limit,
+                "cloud_changes": False,
+            }, indent=2))
+            return
+        result = run_window(
+            args.updated_from, args.updated_to, directory=directory,
+            database=args.database, max_pages=args.max_pages,
+            page_limit=args.page_limit, resume=args.resume,
+        )
+        print(json.dumps(result, indent=2))
+        if result["status"] != "COMPLETE_LOCAL_LANDING":
+            parser.exit(2, "Window incomplete: no releases promoted to SQLite.\n")
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        parser.exit(1, "Pipeline stopped: " + str(exc) + "\n")
+
+
+if __name__ == "__main__":
+    main()
