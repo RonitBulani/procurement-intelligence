@@ -58,8 +58,8 @@ class RealCompilationAuditTests(unittest.TestCase):
 
     def test_nonchronological_offsets_are_blocked(self):
         releases = [
-            {"date": "2026-11-01T12:00:00+02:00"},
             {"date": "2026-11-01T11:30:00Z"},
+            {"date": "2026-11-01T12:00:00+02:00"},
         ]
         self.assertIn("Lexical", ordering_problem(releases))
 
