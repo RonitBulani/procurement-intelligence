@@ -6,6 +6,22 @@ I used a 2025 extract of UK Find a Tender data to explore procurement activity a
 
 I loaded the data into BigQuery, built a small set of reporting models with dbt, and added tests to check that the results were consistent. I also built a two-page Power BI report for exploring the data. The report is still local, but the SQL models, tests and GitHub Actions checks are here.
 
+## What this project demonstrates
+
+This is an analytics-engineering project rather than a contract-spend estimate.
+I took a public procurement extract, modelled processes and award records at
+their appropriate levels, checked the results against the earlier reporting
+views and built a Power BI report around measures the data can support.
+
+The main engineering work includes SQL transformations in dbt, checks for
+identifiers and record-count consistency, local CI validation, and a Python
+CSV audit with a tested load to an isolated BigQuery staging dataset. I have
+kept the limitations visible: reporting is based on one 2025 extract, many
+award values and dates are missing, and the workbook-to-CSV step is manual.
+
+For a short technical walkthrough and interview questions, see
+[Explaining the project](docs/project_walkthrough.md).
+
 ## The data
 
 The extract came from the [UK Find a Tender publication listed by the Open Contracting Partnership](https://data.open-contracting.org/en/publication/41).
