@@ -8,7 +8,7 @@ I loaded the data into BigQuery, built four dbt models and a two-page Power BI r
 
 This is an analytics-engineering project, not an estimate of total contract spending. The source download and workbook export remain manual, and the Power BI report runs locally.
 
-For the implementation and interview questions, see [Explaining the project](docs/project_walkthrough.md).
+For the implementation and interview questions, see [Explaining the project](docs/project_walkthrough.md). The [end-to-end pipeline plan](docs/end_to_end_pipeline.md) covers the ongoing work to automate source acquisition, incremental updates and monitoring.
 
 ## The data
 
