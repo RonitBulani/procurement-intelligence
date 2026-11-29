@@ -1,99 +1,101 @@
-# UK Procurement Intelligence | Analytics Engineering Case Study
+# UK Procurement Intelligence
 
-**BigQuery · dbt Core · SQL · SQLFluff · GitHub Actions · Power BI**
+**BigQuery · dbt · SQL · Power BI · GitHub Actions**
 
-How much can we learn about UK public procurement activity when key award fields are incomplete? This project transforms a 2025 UK Find a Tender data extract into process-level reporting models, checks their consistency, and examines the reliability of award-record and data-completeness indicators.
+I used a 2025 extract of UK Find a Tender data to explore procurement activity and how complete the underlying records really are. The project started with a fairly simple question: what can we report confidently when so many award records have no amount or date?
 
-The repository contains the **dbt transformation and testing code**, configuration examples, and **offline CI checks**. The raw-data loading step is currently manual; the Power BI report exists separately and is **not** included as a report file in this repository.
+I loaded the data into BigQuery, built a small set of reporting models with dbt, and added tests to check that the results were consistent. I also built a two-page Power BI report for exploring the data. The report is still local, but the SQL models, tests and GitHub Actions checks are here.
 
-## At a glance
+## The data
 
-| Measure | Result |
+The extract came from the [UK Find a Tender publication listed by the Open Contracting Partnership](https://data.open-contracting.org/en/publication/41).
+
+| What I worked with | Count |
 | --- | ---: |
 | Procurement processes | 50,265 |
 | Award records | 60,344 |
 | Normalised buyer IDs | 6,486 |
 | Processes with at least one award record | 37,038 |
-| Processes without an award record | 13,227 |
-| Warehouse-backed dbt data tests validated locally | 13 |
+| Processes with no award record | 13,227 |
 
-**Source:** [Open Contracting Partnership — UK Find a Tender publication](https://data.open-contracting.org/en/publication/41). Figures describe the particular 2025 extract used for development, not the entire UK procurement market.
+These figures describe the particular extract I used, rather than every UK procurement or a live feed.
 
-## Why this matters
+### What stood out
 
-Procurement dashboards can give a false sense of certainty if missing values are ignored. In this extract:
+Missing data turned out to be one of the main findings:
 
-| Data-quality finding | Observed result |
+| Missing information | Count |
 | --- | ---: |
-| Award records without reported amounts | 54,663 (90.6%) |
-| Award records without reported dates | 54,687 (90.6%) |
-| Processes without a recorded procurement category | 17,647 (35.1%) |
-| Processes affected by at least one missing award amount | 32,575 |
+| Award records without an amount | 54,663 (90.6%) |
+| Award records without a date | 54,687 (90.6%) |
+| Processes without a procurement category | 17,647 (35.1%) |
+| Processes with at least one award record missing an amount | 32,575 |
 
-The resulting reports focus on **process counts, recorded buyer identifiers, award-record presence and completeness**, rather than presenting an unreliable estimate of total contract spending.
+With over 90% of award rows missing amounts, I didn't think it would be meaningful to present a total-spend figure. Instead, the reporting focuses on the number of processes, recorded buyers, award-record coverage and the completeness of the data.
 
-## Architecture and scope
+It's also worth separating **an award record being present** from a contract actually being completed or signed. The data doesn't allow me to treat those as the same thing.
+
+## How the project works
+
+The raw data came from the publication's `main` and `awards` worksheets. I exported these to CSV and loaded them into two BigQuery tables. That import step is still manual.
 
 ```text
-2025 Find a Tender extract
-       |
-       | Manual workbook / CSV preparation and BigQuery import
-       v
+Find a Tender 2025 extract
+        |
+        v
 BigQuery: procurement_raw
-    main_2025 ----------------------> stg_procurement_main
-    awards_2025 ---------------------------|     |
-                                          |     +--> dim_buyer
-                                          v
-                             int_procurement_award_counts
-                                          |
-                                          v
-                                  fact_procurement
+        |
+        +-- main_2025 --> stg_procurement_main --> dim_buyer
+        |                           |
+        |                           v
+        +-- awards_2025 --> int_procurement_award_counts
+                                        |
+                                        v
+                                fact_procurement
 
-dbt development output: procurement_dbt_dev
+dbt models are built in: procurement_dbt_dev
 
-Separate existing reporting path:
-BigQuery procurement_analytics.{fact_procurement,dim_buyer}
-                       |
-                       v
-              Power BI report (local)
+Separate reporting setup:
+procurement_analytics views --> Power BI (local)
 ```
 
-The dbt models are created as BigQuery views. The existing Power BI report **still connects to `procurement_analytics`**, not to `procurement_dbt_dev`. It has not yet been migrated to the dbt outputs.
+The dbt development models are **not yet connected to Power BI**. The report still uses the earlier `procurement_analytics` views, which I validated against the dbt fact model.
 
-## Data model
+### The four dbt models
 
-| dbt model | Grain and purpose |
+| Model | What it does |
 | --- | --- |
-| [`stg_procurement_main`](models/staging/stg_procurement_main.sql) | One row per source process; trims and uppercases buyer IDs while retaining raw values |
-| [`int_procurement_award_counts`](models/intermediate/int_procurement_award_counts.sql) | One row per process; left-joins aggregated award counts and missing-value counts |
-| [`dim_buyer`](models/marts/dim_buyer.sql) | One row per non-null normalised buyer ID; chooses a representative observed name |
-| [`fact_procurement`](models/marts/fact_procurement.sql) | One row per procurement process; provides reporting fields and award-record indicators |
+| [`stg_procurement_main`](models/staging/stg_procurement_main.sql) | Cleans buyer IDs while retaining the original source fields |
+| [`int_procurement_award_counts`](models/intermediate/int_procurement_award_counts.sql) | Groups award rows by process and counts missing amounts and dates |
+| [`dim_buyer`](models/marts/dim_buyer.sql) | Keeps one row per normalised buyer ID and selects a representative name |
+| [`fact_procurement`](models/marts/fact_procurement.sql) | Produces one reporting row per procurement process |
 
-Normalising buyer IDs reduces case-related mismatches, but it does **not** resolve all real-world organisation identities. The fact table deliberately retains source category values, including missing values.
+Buyer IDs are trimmed and converted to uppercase, mainly to avoid case-related mismatches. That doesn't mean I've resolved every buyer to a unique real-world organisation.
 
-## Validation and engineering practices
+## How I checked the results
 
-- **13 dbt tests** for unique and non-null identifiers, buyer relationships, award-record consistency and valid quality-count boundaries. See [model YAML files](models/) and [custom SQL tests](tests/).
-- A previous local BigQuery-backed build passed **4 models and 13 data tests**. The dbt fact output was compared with the original analytical view across its 12 reporting columns; both directions of the comparison produced **zero differences**.
-- [GitHub Actions CI](.github/workflows/dbt-ci.yml) runs on pull requests to `main` and on pushes to `main`. It installs pinned Python dependencies, parses the dbt project, lists model/test nodes, and runs SQLFluff.
-- [SQLFluff](.sqlfluff) checks BigQuery SQL with the currently enabled `CP01` and `AM04` rules.
+The project has **13 dbt data tests**. They cover unique and non-null identifiers, buyer relationships, award-count consistency and checks that missing-value counts can't exceed the number of award rows.
 
-**Scope of CI:** The GitHub-hosted checks are **offline**. They do not authenticate to BigQuery, execute models, validate current source data or deploy reporting views. The warehouse-backed test results above are from local validation.
+I also compared all 12 columns of the dbt fact model with the original BigQuery reporting view. The comparison returned **zero differences in either direction**, and an independently executed local dbt build passed all four models and 13 tests.
 
-## Power BI reporting
+There's also a [GitHub Actions workflow](.github/workflows/dbt-ci.yml) that runs when changes are proposed for `main`. It checks dbt parsing and uses [SQLFluff](.sqlfluff) to lint the SQL.
 
-Two report pages have been built locally:
+**The GitHub checks don't run BigQuery queries or the 13 data tests.** Those require a connected warehouse; the full tests above were run locally.
 
-- **Market Overview:** process and award-record counts, category and buyer filtering, reported tender status, and award-record coverage.
-- **Data Quality:** amount, date and category reporting completeness, including comparisons by procurement category.
+## Power BI report
 
-Dashboard screenshots and the Power BI report file are **not yet published** here. The reporting layer currently uses separate `procurement_analytics` views, as indicated in the architecture.
+I built two report pages:
 
-## Reproduce the dbt transformations
+- **Market Overview** looks at procurement activity, award-record coverage, reported status and comparisons between buyers and categories.
+- **Data Quality** looks at missing amounts, dates and categories, including how reporting completeness varies by procurement category.
 
-**Requirements:** Python 3.13, Google Cloud CLI, access to a BigQuery project in a suitable region, and the two raw tables described in [`docs/data_loading.md`](docs/data_loading.md).
+The report and screenshots aren't published in this repository yet. I plan to add screenshots so the reporting side of the project is easier to see.
 
-On Windows PowerShell, from the repository root:
+## Running the dbt project
+
+You'll need Python 3.13, Google Cloud CLI, access to BigQuery, and the raw tables described in the [data-loading guide](docs/data_loading.md). The repository doesn't currently automate downloading or loading the source files.
+
+From the project folder in PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -102,9 +104,9 @@ python -m pip install -r requirements.txt
 gcloud auth application-default login
 ```
 
-Copy [`docs/profiles.example.yml`](docs/profiles.example.yml) to your local `~/.dbt/profiles.yml` and replace `YOUR_GOOGLE_CLOUD_PROJECT_ID` with your project ID. Keep this real profile and credentials **outside Git**. The development setup uses region `europe-west2` and target dataset `procurement_dbt_dev`; adjust these as needed.
+Use [`docs/profiles.example.yml`](docs/profiles.example.yml) as a starting point for your local `~/.dbt/profiles.yml` and replace the project placeholder. Keep credentials out of Git. My development setup uses `europe-west2` and the `procurement_dbt_dev` dataset.
 
-If your raw data is in a different Google Cloud project, set `PROCUREMENT_SOURCE_PROJECT` to that project ID. Otherwise, dbt uses the target project's ID.
+If the raw tables live in a different project from the dbt target, set the `PROCUREMENT_SOURCE_PROJECT` environment variable to the raw-data project ID.
 
 ```powershell
 dbt debug
@@ -112,24 +114,15 @@ dbt parse --no-partial-parse
 dbt build --select +fact_procurement +dim_buyer
 ```
 
-For local SQL linting:
+To run the SQL linting checks locally:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
 sqlfluff lint models tests
 ```
 
-**Reproducibility boundary:** This repository provides the transformations and tests, not a complete scripted extraction and import process. A new user must prepare and load compatible raw tables first; see the loading guide for the required fields and validation queries.
+## What still needs work
 
-## Key limitations
+The biggest limitation is the source data itself: most award values and dates are missing, some processes have many award rows, and normalised buyer IDs don't necessarily identify distinct organisations. This makes process counts and reporting completeness much more defensible than spending estimates.
 
-- An **award record is not proof of a completed or signed contract**. Some procurement processes have many related award records.
-- With more than 90% of award rows lacking amounts, **total reported procurement spending cannot be estimated reliably** from this extract.
-- Buyer ID normalisation is not full organisation entity resolution.
-- Missing fields may reflect reporting practices rather than procurement performance.
-- The dataset is a specific 2025 extract, not a real-time feed.
-- Raw ingestion, warehouse-backed CI and Power BI deployment remain manual or separate.
-
-## Next improvements
-
-Publish approved dashboard screenshots, document or automate the exact source-to-CSV preparation, add source-level integrity tests and a warehouse-backed test environment, and move Power BI onto validated dbt marts.
+There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI report still points to the earlier views. Those are the next areas I'd like to improve, alongside publishing the actual dashboard screenshots.
