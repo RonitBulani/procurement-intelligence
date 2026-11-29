@@ -79,7 +79,7 @@ dbt debug
 dbt build --select +fact_procurement +dim_buyer
 ```
 
-The example profile writes dbt views to `procurement_dbt_dev`. The Power BI report isn't connected to this dataset yet; it still uses the earlier `procurement_analytics` views.
+The example profile writes dbt views to `procurement_dbt_dev`. My local Power BI report now reads `fact_procurement` and `dim_buyer` from that dataset. The report file itself isn't included here.
 
 ## A few things to keep in mind
 
