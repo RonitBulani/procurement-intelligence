@@ -21,7 +21,7 @@ python scripts/load_procurement_csv.py `
   --manifest "local_audits\\procurement-2025.json"
 ```
 
-The audit checks for required headers, malformed rows, blank or repeated main OCIDs and award references to unknown main OCIDs. It also counts blank amount/date cells, compares the four main figures with the original extract, and writes file checksums to the manifest.
+The audit checks for required headers, malformed rows, blank or repeated main OCIDs, and whether any award process IDs are missing from the main CSV. It also counts blank amount/date cells, compares the four main figures with the original extract, and writes file checksums to the manifest.
 
 Differences from the original counts are **reported, not silently corrected**. The audit doesn't verify that every value or column type is semantically correct. In particular, confirm that missing values in your CSV are empty cells, rather than literal strings such as `NULL` or `NaN`.
 
@@ -56,7 +56,9 @@ python scripts/load_procurement_csv.py `
   --location europe-west2
 ```
 
-The loader reads the schemas of `procurement_raw.main_2025` and `procurement_raw.awards_2025`, checks that the CSV headers are in exactly the same order, then creates new tables with those schemas in the staging dataset. It uses `WRITE_EMPTY` and refuses to load if either staging table already exists. It **does not replace or append to the original raw tables**.
+The loader uses the schemas from `procurement_raw.main_2025` and `procurement_raw.awards_2025`, and checks the CSV headers against them before loading. It refuses to overwrite existing staging tables or write to the raw, dbt or reporting datasets. It also uses BigQuery's `WRITE_EMPTY` setting as an extra safeguard.
+
+The two staging loads happen separately, so one might finish if the other fails. In that case, check the staging dataset before trying again; the script won't replace a table that already exists.
 
 If your CSV counts genuinely differ from the original extract, inspect the source and use `--allow-different-extract` only if you deliberately want to load a different extract. Do not use that option simply to make an error go away.
 
