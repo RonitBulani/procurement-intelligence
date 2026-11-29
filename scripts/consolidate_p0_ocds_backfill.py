@@ -95,7 +95,13 @@ def semantic_review_flags(releases: list[dict]) -> list[str]:
 def assess_processes(prepared: list[dict], compiled: list[dict]) -> dict:
     if len(prepared) != len(compiled):
         raise ValueError("Prepared/compiled process counts differ")
-    observations = Counter()
+    observations = Counter({
+        "processes_missing_top_level_buyer": 0,
+        "unresolved_contract_award_references": 0,
+        "processes_missing_top_level_tender_classification_id": 0,
+        "single_release_processes": 0,
+        "single_release_update_or_cancellation_processes": 0,
+    })
     for p, c in zip(prepared, compiled):
         if p.get("ocid") != c.get("ocid"):
             raise ValueError("Prepared and compiled OCID ordering differs")
