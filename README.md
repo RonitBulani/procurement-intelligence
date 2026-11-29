@@ -53,13 +53,11 @@ BigQuery: procurement_raw
                                         v
                                 fact_procurement
 
-dbt models are built in: procurement_dbt_dev
-
-Separate reporting setup:
-procurement_analytics views --> Power BI (local)
+dbt reporting views: procurement_dbt_dev
+  dim_buyer + fact_procurement --> Power BI Desktop (local)
 ```
 
-The dbt development models are **not yet connected to Power BI**. The report still uses the earlier `procurement_analytics` views, which I validated against the dbt fact model.
+Both Power BI queries now read from `procurement_dbt_dev`, using the `fact_procurement` and `dim_buyer` dbt views. I originally built the report using separate `procurement_analytics` views, then changed the Power Query connections after reconciling the fact-model columns. The report remains a local `.pbix` file.
 
 ### The four dbt models
 
@@ -98,7 +96,7 @@ The missing values were one of the most interesting parts of the analysis. This 
 
 ![Data Quality dashboard](docs/images/data-quality.png)
 
-These screenshots are from my local Power BI report. It still uses the earlier `procurement_analytics` views, rather than the dbt development models.
+I captured these screenshots before switching the report to the dbt views. After changing both Power Query connections, I checked that the Market Overview and Data Quality KPIs and the category reporting rates still matched. The Top 10 contracting authorities chart deliberately ignores the authority slicer so it can stay useful for comparisons.
 
 ## Running the dbt project
 
@@ -134,4 +132,4 @@ sqlfluff lint models tests
 
 The biggest limitation is the source data itself: most award values and dates are missing, some processes have many award rows, and normalised buyer IDs don't necessarily identify distinct organisations. This makes process counts and reporting completeness much more defensible than spending estimates.
 
-There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI report still points to the earlier views. Those are the next areas I'd like to improve.
+There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI `.pbix` file isn't in this repository. Those are the next areas I'd like to improve.
