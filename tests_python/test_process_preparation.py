@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from scripts.prepare_ocds_processes import load_processes, prepare, prepare_manifest
@@ -11,13 +12,14 @@ from scripts.store_ocds_releases import canonical_release
 
 
 def setup_db(path, releases):
-    with sqlite3.connect(path) as con:
-        con.execute("CREATE TABLE release_versions (ocid TEXT, release_id TEXT, "
-                    "payload_sha256 TEXT, payload_json TEXT)")
-        for item in releases:
-            ocid, release_id, digest, payload = canonical_release(item)
-            con.execute("INSERT INTO release_versions VALUES (?, ?, ?, ?)",
-                        (ocid, release_id, digest, payload))
+    with closing(sqlite3.connect(path)) as con:
+        with con:
+            con.execute("CREATE TABLE release_versions (ocid TEXT, release_id TEXT, "
+                        "payload_sha256 TEXT, payload_json TEXT)")
+            for item in releases:
+                ocid, release_id, digest, payload = canonical_release(item)
+                con.execute("INSERT INTO release_versions VALUES (?, ?, ?, ?)",
+                            (ocid, release_id, digest, payload))
 
 
 def release(ocid, release_id, date="2026-11-27T00:00:00Z", amount=100):
