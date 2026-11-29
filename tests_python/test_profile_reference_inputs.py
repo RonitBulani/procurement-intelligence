@@ -4,6 +4,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from scripts.compare_ocds_profile_reference import prepare_local_inputs
 from tests_python.test_candidate_schema_build import fixture
@@ -27,7 +29,9 @@ class ReferenceComparisonInputTests(unittest.TestCase):
             self.assertIn("definitions", core)
             self.assertEqual(len(metadata), 2)
             for name in paths:
-                folder = Path(name)
+                uri = urlparse(name)
+                self.assertEqual(uri.scheme, "file")
+                folder = Path(url2pathname(uri.path))
                 self.assertTrue((folder / "extension.json").exists())
                 self.assertTrue((folder / "release-schema.json").exists())
                 self.assertNotIn(

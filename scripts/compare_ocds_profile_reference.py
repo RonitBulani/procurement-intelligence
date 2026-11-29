@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import tempfile
+import warnings
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -50,7 +51,7 @@ def prepare_local_inputs(snapshot: Path, tmp: Path):
             if kind != "patch":
                 raise ValueError(f"Invalid patch entry: {patch_url}")
             (folder / schema_name).write_bytes(content)
-        paths.append(str(folder.resolve()))
+        paths.append(folder.resolve().as_uri() + "/")
     return cores[0], metadata, {
         url: json.loads(raw) for url, (kind, raw) in assets.items() if kind == "patch"
     }, paths
@@ -59,6 +60,7 @@ def prepare_local_inputs(snapshot: Path, tmp: Path):
 def compare_reference(snapshot: Path):
     try:
         from ocdsextensionregistry import ProfileBuilder
+        from ocdsextensionregistry.exceptions import ExtensionWarning
         from importlib.metadata import version
     except ImportError as exc:
         raise RuntimeError(
@@ -70,12 +72,19 @@ def compare_reference(snapshot: Path):
         raise ValueError(f"Expected ocdsextensionregistry 0.7.0, found {installed}")
     with tempfile.TemporaryDirectory() as tmp:
         core, metadata, patches, paths = prepare_local_inputs(snapshot, Path(tmp))
-        # Local paths: no extension metadata or patches need network fetching.
-        reference = ProfileBuilder("1__1__5", paths).patched_release_schema(schema=core)
+        # file:// URIs work on Windows; raw C: paths are mistaken for URL schemes.
+        # Treat skipped-extension warnings as hard failures.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", ExtensionWarning)
+            reference = ProfileBuilder("1__1__5", paths).patched_release_schema(schema=core)
         order_a = topological_order(metadata)
         order_b = topological_order(metadata, reverse=True)
         local_a = build_in_order(core, metadata, patches, order_a)
         local_b = build_in_order(core, metadata, patches, order_b)
+    if not isinstance(reference, dict):
+        raise ValueError("Reference builder did not return a schema object")
+    if normalize_validation_schema(reference) == normalize_validation_schema(core):
+        raise ValueError("Reference builder returned unchanged core schema; patches not applied")
     normalized = normalize_validation_schema(reference)
     ref_digest = hashlib.sha256(canonical_bytes(normalized)).hexdigest()
     digests = [
