@@ -1,0 +1,23 @@
+version: 2
+sources:
+ - name: procurement_ocds_v1_landing
+   description: Independent observed-history 2026 pilot; not the original 2025 reporting.
+   database: "{{ env_var('OCDS_SANDBOX_PROJECT', target.project) }}"
+   schema: procurement_ocds_landing_sandbox
+   tables:
+     - name: processes
+       description: Immutable source-traceable pilot processes rows.
+     - name: release_events
+       description: Immutable source-traceable pilot release_events rows.
+     - name: lots
+       description: Immutable source-traceable pilot lots rows.
+     - name: awards
+       description: Immutable source-traceable pilot awards rows.
+     - name: contracts
+       description: Immutable source-traceable pilot contracts rows.
+     - name: parties
+       description: Immutable source-traceable pilot parties rows.
+     - name: award_supplier_links
+       description: Immutable source-traceable pilot award_supplier_links rows.
+     - name: award_lot_links
+       description: Immutable source-traceable pilot award_lot_links rows.

@@ -1,0 +1,90 @@
+version: 2
+models:
+ - name: stg_ocds_v1_processes
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+       - unique
+
+ - name: stg_ocds_v1_release_events
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_lots
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_awards
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_contracts
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_parties
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_award_supplier_links
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: stg_ocds_v1_award_lot_links
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+
+ - name: int_ocds_v1_award_coverage_by_process
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+       - unique
+
+ - name: int_ocds_v1_contract_coverage_by_process
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+       - unique
+
+ - name: fct_ocds_v1_process_observations
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+       - unique
+
+ - name: fct_ocds_v1_record_quality
+   description: Pilot observed-data blueprint; published values are not paid expenditure.
+   columns:
+    - name: ocid
+      data_tests:
+       - not_null
+       - unique
