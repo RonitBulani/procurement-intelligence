@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -103,7 +104,9 @@ def import_pages(directory: Path, database: Path, *, allow_partial: bool = True)
     source_window = directory.resolve().as_posix()
     created_versions = 0
     imported_pages = 0
-    with sqlite3.connect(database) as connection:
+    # sqlite3's transaction context manager commits/rolls back but does not close.
+    # Explicitly close the handle so Windows can remove temporary DBs.
+    with closing(sqlite3.connect(database)) as connection:
         connection.executescript(SCHEMA)
         for item, releases in pages:
             page_name = item["file"]

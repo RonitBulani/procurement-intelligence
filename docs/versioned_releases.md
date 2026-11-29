@@ -49,3 +49,12 @@ official OCDS record or a replacement for our validated Power BI data.
 The raw JSON pages remain the source of evidence. The next tasks are
 run-level reconciliation, handling late updates/overlapping windows,
 and converting complete release histories to process-level reporting.
+
+## Windows SQLite connection handling
+
+The importer explicitly closes its SQLite connection after each import.
+Python's SQLite transaction context manager commits or rolls back but does
+not close the underlying connection; leaving it open can cause Windows
+`PermissionError: [WinError 32]` during temporary-file cleanup.
+The automated tests include a check that the database can be removed after
+an import returns. Existing local database contents are not reset by this fix.

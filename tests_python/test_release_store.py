@@ -57,6 +57,18 @@ class ReleaseStoreTests(unittest.TestCase):
             self.assertEqual(summary["unique_release_versions"], 2)
             self.assertEqual(summary["release_ids_with_multiple_versions"], 1)
 
+    def test_connection_closes_after_successful_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "pages"
+            folder.mkdir()
+            checkpoint(folder, [page(folder, 1, [release("r1")])])
+            database = root / "versions.sqlite"
+            import_pages(folder, database)
+            # This removal fails on Windows if the SQLite connection is open.
+            database.unlink()
+            self.assertFalse(database.exists())
+
     def test_hash_mismatch_blocks_database_creation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
