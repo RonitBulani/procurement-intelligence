@@ -22,6 +22,20 @@ def refresh(root,path,new):
     data["file_sha256"][path]=sha((folder/path).read_bytes())
     manifest.write_text(json.dumps(data,sort_keys=True)+"\n")
 
+class BlueprintFingerprintPortabilityTests(unittest.TestCase):
+    def test_crlf_checkout_matches_lf_manifest(self):
+        from scripts.audit_ocds_dbt_blueprint import fingerprint_matches
+        lf = b"SELECT 1\nSELECT 2\n"
+        self.assertTrue(fingerprint_matches(lf, sha(lf)))
+        self.assertTrue(fingerprint_matches(lf.replace(b"\n", b"\r\n"), sha(lf)))
+
+    def test_changes_other_than_line_endings_are_rejected(self):
+        from scripts.audit_ocds_dbt_blueprint import fingerprint_matches
+        lf = b"SELECT 1\nSELECT 2\n"
+        altered = b"SELECT 1\r\nSELECT 3\r\n"
+        self.assertFalse(fingerprint_matches(altered, sha(lf)))
+
+
 class OCDSBlueprintTests(unittest.TestCase):
     def check(self,root):
         return audit(root,Path("blueprints/ocds_v1_dbt"),Path("candidate"),Path("snapshot"),verify_data=False)

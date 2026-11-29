@@ -12,6 +12,21 @@ TABLES = ("processes","release_events","lots","awards","contracts","parties","aw
 MODELS = tuple("stg_ocds_v1_"+x for x in TABLES) + ("int_ocds_v1_award_coverage_by_process","int_ocds_v1_contract_coverage_by_process","fct_ocds_v1_process_observations","fct_ocds_v1_record_quality")
 def sha(b): return hashlib.sha256(b).hexdigest()
 
+def fingerprint_matches(raw: bytes, expected: str) -> bool:
+    """Verify manifest SHA256 while allowing Git's Windows CRLF checkout.
+
+    The authoritative manifest hashes LF Git content. Windows core.autocrlf
+    can change checkout bytes to CRLF without changing meaningful content.
+    Accept only exact bytes or the same bytes with CRLF converted to LF.
+    No other content changes are accepted.
+    """
+    if sha(raw) == expected:
+        return True
+    if b"\r\n" not in raw:
+        return False
+    return sha(raw.replace(b"\r\n", b"\n")) == expected
+
+
 def audit(repo=Path("."), blueprint=Path("blueprints/ocds_v1_dbt"),
           candidate=Path("local_sources/analytical_staging/p0-p1-rows-1"),
           snapshot=Path("local_sources/reconstructed/p0-p1-consolidated-1"), verify_data=True):
@@ -36,7 +51,7 @@ def audit(repo=Path("."), blueprint=Path("blueprints/ocds_v1_dbt"),
         raise ValueError("Blueprint inventory mismatch")
     for name, hash_value in manifest["file_sha256"].items():
         path=(folder/name).resolve()
-        if not path.is_relative_to(folder) or sha(path.read_bytes())!=hash_value:
+        if not path.is_relative_to(folder) or not fingerprint_matches(path.read_bytes(), hash_value):
             raise ValueError("Blueprint checksum mismatch: "+name)
     sources=yaml.safe_load((folder/"sources.yml").read_text(encoding="utf-8"))["sources"]
     models=yaml.safe_load((folder/"models.yml").read_text(encoding="utf-8"))["models"]

@@ -13,3 +13,12 @@ The final command performs offline, read-only validation of all 26 blueprint pay
 Amounts remain published values, not verified expenditure. The staging models preserve raw numeric text, currency, null and zero status, alongside separate SAFE_CAST outputs for controlled reporting. No monetary amounts are aggregated in the blueprint. The quality reporting view contains selected coverage indicators, not all historical source anomalies.
 
 Before any live deployment, confirm project, region, permissions, billing/cost envelope, dataset routing including dbt custom schema generation, and isolated source loading; then validate the SQL with dbt parse, dbt build and BigQuery tests in an approved sandbox. The current blueprint is not deployed and gives no permission to alter original 2025 data, source SQLite, current P0+P1 snapshot, Power BI, or the main branch.
+
+## Windows line endings
+
+The blueprint manifest records SHA-256 fingerprints of the committed LF text.
+Windows Git checkouts may transparently use CRLF. The offline audit accepts
+those two byte representations only when CRLF-to-LF conversion reproduces
+the exact committed fingerprint. Any substantive file alteration still fails.
+No tracked files, source data, manifest checksums or dbt models are rewritten
+by this check.
