@@ -84,12 +84,21 @@ There's also a [GitHub Actions workflow](.github/workflows/dbt-ci.yml) that runs
 
 ## Power BI report
 
-I built two report pages:
+I built two pages in Power BI to make the results easier to explore.
 
-- **Market Overview** looks at procurement activity, award-record coverage, reported status and comparisons between buyers and categories.
-- **Data Quality** looks at missing amounts, dates and categories, including how reporting completeness varies by procurement category.
+### Market Overview
 
-The report and screenshots aren't published in this repository yet. I plan to add screenshots so the reporting side of the project is easier to see.
+This page shows how many procurement processes and award records are in the extract, which reported statuses are most common, and which contracting authorities appear most often. It also includes filters for procurement category and contracting authority.
+
+![Market Overview dashboard](docs/images/market-overview.png)
+
+### Data Quality
+
+The missing values were one of the most interesting parts of the analysis. This page shows how often award amounts, dates and procurement categories are reported, including the differences between procurement categories. For example, only **9.4% of award records** have a reported amount.
+
+![Data Quality dashboard](docs/images/data-quality.png)
+
+These screenshots are from my local Power BI report. It still uses the earlier `procurement_analytics` views, rather than the dbt development models.
 
 ## Running the dbt project
 
@@ -125,4 +134,4 @@ sqlfluff lint models tests
 
 The biggest limitation is the source data itself: most award values and dates are missing, some processes have many award rows, and normalised buyer IDs don't necessarily identify distinct organisations. This makes process counts and reporting completeness much more defensible than spending estimates.
 
-There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI report still points to the earlier views. Those are the next areas I'd like to improve, alongside publishing the actual dashboard screenshots.
+There are also a few engineering steps I haven't finished. Source extraction and BigQuery loading are manual, GitHub CI doesn't yet run warehouse-backed tests, and the Power BI report still points to the earlier views. Those are the next areas I'd like to improve.
