@@ -22,6 +22,7 @@ from scripts.retrieve_targeted_ocds_history import (
 from scripts.audit_ocds_numeric_interoperability import (
     inspect_numeric_interoperability, nonfinite_paths,
 )
+from scripts.project_ocds_numeric_for_analysis import safe_analytical_projection
 from scripts.smoke_test_ocds_compiler import verify_schema_artifact
 from scripts.store_ocds_releases import canonical_release
 from scripts.verify_observed_ocds_export import validate_export
@@ -203,6 +204,21 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
         if content_hash(ordered) != original_sha:
             raise ValueError("Targeted release input was mutated by compiler")
 
+        # Derived analytical projection is separate from the verified raw source.
+        safe_releases, omissions = safe_analytical_projection(ordered, raw)
+        safe_hashes = []
+        for _ in range(2):
+            derived_compiled = merger_factory().create_compiled_release(
+                copy.deepcopy(safe_releases)
+            )
+            check_compiled_process(derived_compiled, ocid)
+            json.dumps(derived_compiled, allow_nan=False)
+            safe_hashes.append(content_hash(derived_compiled))
+        if safe_hashes[0] != safe_hashes[1]:
+            raise ValueError(f"Derived compilation not repeatable: {ocid}")
+        if not omissions and safe_hashes[0] != merged_hashes[0]:
+            raise ValueError(f"Finite analytical projection altered the compiled result: {ocid}")
+
         before, after = quality(baseline), merged_quality
         reports.append({
             "ocid": ocid,
@@ -216,6 +232,10 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
             "strict_json_export_safe": not (
                 numeric_source_findings or compiled_nonfinite_paths
             ),
+            "analytical_projection_omissions": omissions,
+            "analytical_compiled_sha256": safe_hashes[0],
+            "analytical_compiled_twice_identically": True,
+            "analytical_compiled_strict_json_safe": True,
             "before": before,
             "after": after,
             "unresolved_award_references_resolved":
@@ -250,6 +270,12 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
         ),
         "strict_json_export_safe": all(
             row["strict_json_export_safe"] for row in reports
+        ),
+        "analytical_projection_omissions": sum(
+            len(row["analytical_projection_omissions"]) for row in reports
+        ),
+        "analytical_compiled_strict_json_safe": all(
+            row["analytical_compiled_strict_json_safe"] for row in reports
         ),
         "details": reports,
         "limitations": (
