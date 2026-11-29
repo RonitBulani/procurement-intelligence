@@ -34,6 +34,8 @@ class IncrementalPipelineTests(unittest.TestCase):
             )
             self.assertEqual(result["status"], "COMPLETE_LOCAL_LANDING")
             self.assertEqual(result["landing"]["new_release_versions"], 1)
+            self.assertEqual(result["delta"]["affected_ocids"], ["ocds-test-001"])
+            self.assertEqual(result["delta"]["new_release_versions"], 1)
             self.assertTrue((directory / "local-run-report.json").is_file())
             repeated = run_window(
                 self.FROM, self.TO, directory=directory, database=database,
@@ -41,6 +43,8 @@ class IncrementalPipelineTests(unittest.TestCase):
                 fetcher=lambda _url: self.fail("Should not fetch a completed window"),
             )
             self.assertEqual(repeated["landing"]["new_release_versions"], 0)
+            self.assertEqual(repeated["delta"]["affected_ocids"], [])
+            self.assertEqual(repeated["delta"]["new_release_versions"], 0)
             self.assertEqual(repeated["landing"]["new_pages_imported"], 0)
 
     def test_partial_window_not_promoted_then_resumes(self):
@@ -70,6 +74,7 @@ class IncrementalPipelineTests(unittest.TestCase):
             )
             self.assertEqual(second["status"], "COMPLETE_LOCAL_LANDING")
             self.assertEqual(second["landing"]["recorded_sightings"], 2)
+            self.assertEqual(second["delta"]["affected_ocids"], ["ocds-test-001"])
             self.assertEqual(second["landing"]["unique_release_versions"], 1)
 
     def test_invalid_window_rejected_before_io(self):
