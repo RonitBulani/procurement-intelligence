@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -125,7 +126,7 @@ def main() -> None:
         print(json.dumps(result, indent=2))
         if result["status"] != "COMPLETE_LOCAL_LANDING":
             parser.exit(2, "Window incomplete: no releases promoted to SQLite.\n")
-    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as exc:
         parser.exit(1, "Pipeline stopped: " + str(exc) + "\n")
 
 
