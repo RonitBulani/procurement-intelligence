@@ -2,6 +2,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from scripts.reconcile_ocds_window import reconcile
@@ -39,13 +40,18 @@ class ReconcileWindowTests(unittest.TestCase):
     def test_detects_deleted_sighting(self):
         with tempfile.TemporaryDirectory() as temp:
             folder, db = self.setup_window(Path(temp))
-            with sqlite3.connect(db) as connection:
-                connection.execute(
-                    "DELETE FROM page_releases WHERE position=0"
-                )
+            # Commit the deliberate corruption, then close the handle on Windows.
+            with closing(sqlite3.connect(db)) as connection:
+                with connection:
+                    connection.execute(
+                        "DELETE FROM page_releases WHERE position=0"
+                    )
             result = reconcile(folder, db)
             self.assertEqual(result["status"], "FAIL")
             self.assertEqual(result["missing_release_sightings"], 1)
+            # Regression: SQLite must not keep a file handle open after the test.
+            db.unlink()
+            self.assertFalse(db.exists())
 
     def test_rejects_incomplete_window(self):
         with tempfile.TemporaryDirectory() as temp:
