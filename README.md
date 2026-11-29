@@ -6,11 +6,25 @@ I used a 2025 extract of UK Find a Tender data to examine procurement activity a
 
 I loaded the data into BigQuery, built four dbt models and a two-page Power BI report, and checked the reporting figures against the earlier analytical views. I also added a Python CSV audit and tested an upload to a separate BigQuery staging dataset.
 
-This is an analytics-engineering project, not an estimate of total contract spending. The source download and workbook export remain manual, and the Power BI report runs locally. The [local OCDS release store](docs/versioned_releases.md) is a separate work-in-progress for incremental updates.
+This is an analytics-engineering project, not an estimate of government spending. The original 2025 extract and reporting pipeline remain separate from a newer OCDS pilot built around available release histories. The Power BI reports run locally, and neither dataset should be treated as complete coverage of UK procurement.
 
 For the implementation and interview questions, see [Explaining the project](docs/project_walkthrough.md). The [end-to-end pipeline plan](docs/end_to_end_pipeline.md) covers the ongoing work to automate source acquisition, incremental updates and monitoring.
 
-## The data
+## 2026 OCDS pilot
+
+I added a separate OCDS pipeline to work with procurement release histories rather than only the original flat extract. It keeps the source releases and their provenance, reconstructs the available history, and checks the analytical output before loading it into BigQuery. The verified pilot contains **434 procurement processes** and **554 available release versions**.
+
+The new data is kept apart from the 2025 reporting tables. I loaded **eight analytical landing tables** into `procurement_ocds_landing_sandbox` and deployed **12 dbt views** to `procurement_ocds_models_sandbox`. All **28 dbt tests** passed in BigQuery. Two process-level marts, each with 434 rows, were also compared against independently prepared reference results.
+
+### OCDS Power BI report
+
+The [single-page OCDS report](powerbi/UK_Procurement_Intelligence.pbix) uses those two process-level marts. It shows the **434 processes**, **286 recorded buyer IDs**, and the proportion of processes with published award or contract records. It also breaks down tender statuses and procurement methods, and makes two important limitations visible: **379 processes** have no top-level classification and **373** have only one available release.
+
+The report is a local Power BI file. Its award and contract coverage measures describe what is recorded in the sample, not whether a procurement succeeded. Published amounts are not treated as payments or total government spending. Even after the targeted history backfill, lifetime release completeness is not established.
+
+The older 2025 dashboard and models are still documented below. For the new deployment's scope and validation checks, see [the OCDS dbt deployment guide](docs/ocds_dbt_live_deployment.md).
+
+## The data (2025 extract)
 
 The extract came from the [UK Find a Tender publication listed by the Open Contracting Partnership](https://data.open-contracting.org/en/publication/41).
 
@@ -39,7 +53,7 @@ With over 90% of award rows missing amounts, I didn't think it would be meaningf
 
 It's also worth separating **an award record being present** from a contract actually being completed or signed. The data doesn't allow me to treat those as the same thing.
 
-## How the project works
+## How the 2025 pipeline works
 
 The original data came from the publication's `main` and `awards` worksheets, which I exported to CSV and loaded into `procurement_raw`. The workbook download and export remain manual. I later added a CSV audit and an optional loader, tested against a **separate staging dataset**; it does not automatically update the reporting data.
 
@@ -85,7 +99,7 @@ Both Power BI queries now read from `procurement_dbt_dev`, using the `fact_procu
 
 Buyer IDs are trimmed and converted to uppercase, mainly to avoid case-related mismatches. That doesn't mean I've resolved every buyer to a unique real-world organisation.
 
-## How I checked the results
+## How I checked the 2025 results
 
 The project has **13 dbt data tests**. They cover unique and non-null identifiers, buyer relationships, award-count consistency and checks that missing-value counts can't exceed the number of award rows.
 
@@ -95,7 +109,7 @@ There's also a [GitHub Actions workflow](.github/workflows/dbt-ci.yml) that runs
 
 **The GitHub checks don't run BigQuery queries or the 13 data tests.** Those require a connected warehouse; the full tests above were run locally.
 
-## Power BI report
+## Original Power BI report (2025 extract)
 
 I built two pages in Power BI to make the results easier to explore.
 
@@ -119,7 +133,7 @@ The `Unknown` category represents records without a reported procurement categor
 
 I captured these screenshots before switching the report to the dbt views. After changing both Power Query connections, I checked that the Market Overview and Data Quality KPIs and the category reporting rates still matched. The Top 10 contracting authorities chart deliberately ignores the authority slicer so it can stay useful for comparisons.
 
-## Running the dbt project
+## Running the original dbt project
 
 You'll need Python 3.13, Google Cloud CLI, access to BigQuery, and the raw tables described in the [data-loading guide](docs/data_loading.md). The repository doesn't currently automate downloading or loading the source files.
 
@@ -153,4 +167,4 @@ sqlfluff lint models tests
 
 The biggest limitation is the source data itself: most award values and dates are missing, some processes have many award rows, and normalised buyer IDs don't necessarily identify distinct organisations. This makes process counts and reporting completeness much more defensible than spending estimates.
 
-The source download and workbook export are still manual. I added a [CSV audit and staging loader](docs/ingestion.md) and tested a load into a separate BigQuery dataset on 29 November 2026. The staged row counts and missing-value totals matched the audited CSVs. This does not replace the original ingestion process or change the reporting tables. GitHub CI still doesn't run warehouse-backed dbt tests, and the Power BI `.pbix` file isn't in this repository.
+The source download and workbook export are still manual. I added a [CSV audit and staging loader](docs/ingestion.md) and tested a load into a separate BigQuery dataset on 29 November 2026. The staged row counts and missing-value totals matched the audited CSVs. This does not replace the original ingestion process or change the reporting tables. GitHub CI still doesn't run warehouse-backed tests for the original 2025 pipeline. The new OCDS dbt tests were run separately against BigQuery, and its local Power BI report is included under `powerbi/`.
