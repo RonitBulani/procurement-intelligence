@@ -19,6 +19,9 @@ from scripts.prepare_ocds_processes import stable_json
 from scripts.retrieve_targeted_ocds_history import (
     inspect_release_package, resource_url, sha, verified_selection,
 )
+from scripts.audit_ocds_numeric_interoperability import (
+    inspect_numeric_interoperability, nonfinite_paths,
+)
 from scripts.smoke_test_ocds_compiler import verify_schema_artifact
 from scripts.store_ocds_releases import canonical_release
 from scripts.verify_observed_ocds_export import validate_export
@@ -166,6 +169,9 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
                 or sha(raw) != recorded_target.get("response_sha256")
                 or len(raw) != recorded_target.get("response_bytes")):
             raise ValueError(f"Targeted response hash or size mismatch: {ocid}")
+        # Inspect source tokens with Decimal so extremely large valid JSON
+        # numbers cannot silently become floating-point infinity.
+        numeric_source_findings = inspect_numeric_interoperability(raw)
         old = prepared_map[ocid]
         baseline = compiled_map[ocid]
         ordered, details = inspect_history(old, raw, ocid)
@@ -185,11 +191,13 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
             raise ValueError(f"Baseline compiler no longer reproduces saved process: {ocid}")
         merged_hashes = []
         merged_quality = None
+        compiled_nonfinite_paths = []
         for _ in range(2):
             reconstructed = merger_factory().create_compiled_release(copy.deepcopy(ordered))
             check_compiled_process(reconstructed, ocid)
             merged_hashes.append(content_hash(reconstructed))
             merged_quality = quality(reconstructed)
+            compiled_nonfinite_paths = nonfinite_paths(reconstructed)
         if merged_hashes[0] != merged_hashes[1]:
             raise ValueError(f"Targeted history compilation is not repeatable: {ocid}")
         if content_hash(ordered) != original_sha:
@@ -203,6 +211,11 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
             "baseline_compiled_sha256": content_hash(baseline),
             "reconstructed_compiled_sha256": merged_hashes[0],
             "compiled_twice_identically": True,
+            "source_numeric_overflow_findings": numeric_source_findings,
+            "compiled_nonfinite_number_paths": compiled_nonfinite_paths,
+            "strict_json_export_safe": not (
+                numeric_source_findings or compiled_nonfinite_paths
+            ),
             "before": before,
             "after": after,
             "unresolved_award_references_resolved":
@@ -232,10 +245,18 @@ def audit_batch(batch: Path, plan_path: Path, export_dir: Path, schema: Path,
         "processes_with_restored_top_level_buyer": sum(
             row["missing_buyer_resolved"] for row in reports
         ),
+        "processes_with_numeric_export_risks": sum(
+            not row["strict_json_export_safe"] for row in reports
+        ),
+        "strict_json_export_safe": all(
+            row["strict_json_export_safe"] for row in reports
+        ),
         "details": reports,
         "limitations": (
             "In-memory reconstruction only. API snapshot does not prove complete "
             "historical coverage, and buyer/tender IDs can change across releases. "
+            "Any source numeric overflows must be reviewed and handled before "
+            "serialization into a consolidated JSON export. "
             "No existing SQLite data or reconstructed export was modified."
         ),
     }

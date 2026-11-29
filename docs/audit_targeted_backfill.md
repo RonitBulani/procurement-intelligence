@@ -35,3 +35,16 @@ cannot by itself prove that every historical release was published or
 retrieved.
 
 For later batches, supply their directory with \`--batch-dir\`.
+
+## Numerical interoperability warning
+
+The P1 pilot for `ocds-h6vhtk-02db30` contains two published
+`maximumLotsBidPerSupplier: 1e9999` values. The exact publisher
+numbers are valid JSON, but the default Python JSON parser turns them
+into floating-point infinity, and `json.dumps` can serialize that as the
+non-standard literal `Infinity`. The audit now separately reports
+`source_numeric_overflow_findings`, `compiled_nonfinite_number_paths`,
+and `strict_json_export_safe`. A consistent merge is not automatically
+safe to export as standards-compliant JSON. Preserve raw bytes and
+resolve the representation policy explicitly before consolidated P1
+exports; never replace publisher numbers or financial fields silently.
