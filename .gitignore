@@ -26,3 +26,7 @@ logs/
 
 # Local editor configuration
 .vscode/
+
+# Local source exports and ingestion audit manifests
+local_audits/
+source_exports/
