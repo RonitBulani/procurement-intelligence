@@ -40,7 +40,11 @@ window can be rerun with `--resume` without duplicating identical release
 versions. Raw pages and their checksums are kept under
 `local_sources/api_updates/`; the SQLite database defaults to
 `local_sources/ocds_releases.sqlite`, both kept outside Git. A successful
-local promotion writes `local-run-report.json` to the window folder.
+local promotion writes `local-run-report.json` to the window folder. The report
+also includes a **pre-import delta plan** identifying newly observed release
+versions, affected OCIDs and possible conflicting release identities. On a
+no-change rerun, the affected OCID list is empty. No warehouse promotion is
+inferred from this plan.
 
 ## Safeguards and limits
 
@@ -60,8 +64,7 @@ local promotion writes `local-run-report.json` to the window folder.
 
 ## Remaining automation work
 
-The next steps are to derive affected OCIDs from a completed window,
-backfill and compile their observed history with the pinned schema,
+The next steps are to backfill and compile affected OCIDs with the pinned schema,
 validate and upsert only changed records into isolated warehouse tables,
 then rebuild/test reporting views. Only after an initial run, a no-change
 rerun, a changed-release run and an interrupted-run recovery pass should a
