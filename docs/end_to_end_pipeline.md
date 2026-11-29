@@ -88,3 +88,28 @@ not by assuming a unique award ID. Counts of added or removed row
 *versions* are not counts of new or cancelled contracts. If source
 columns differ, only shared columns are compared and the differences
 in headers are listed for review.
+
+## Explain the missing and changed records
+
+The first comparison showed 73 procurement process IDs absent from the
+downloaded archive, 13 changed process rows, and 339 award rows removed
+across 33 process IDs. The complete set of shared award IDs had unchanged
+award rows.
+
+Use this separate local diagnostic to identify **which fields changed**
+and whether the missing award process IDs also disappeared from the
+downloaded main table:
+
+```powershell
+python scripts/inspect_extract_differences.py `
+  --original-main "main_2025.csv" `
+  --original-awards "awards_2025.csv" `
+  --downloaded-main "local_sources\\2025\\main.csv" `
+  --downloaded-awards "local_sources\\2025\\awards.csv" `
+  --output "local_audits\\extract-differences-detail-2025.json"
+```
+
+It only reads source data and writes a new local JSON summary; it refuses
+to overwrite an existing report. It lists relevant OCIDs and names of
+changed columns without copying sensitive field values into the output.
+The reason for source differences still needs to be established.
