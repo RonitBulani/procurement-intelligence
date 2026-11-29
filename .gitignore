@@ -30,3 +30,6 @@ logs/
 # Local source exports and ingestion audit manifests
 local_audits/
 source_exports/
+
+# Downloaded source archives and CSV extracts
+local_sources/

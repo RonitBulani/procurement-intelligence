@@ -1,0 +1,64 @@
+# End-to-end data engineering extension
+
+This extends the existing analytics project without replacing its validated
+2025 reporting tables or local Power BI dashboard. All development stays on
+`feature/portfolio-readiness` until the final review and single merge.
+
+## Target pipeline
+
+1. **Bulk source acquisition.** Download a dated Find a Tender CSV archive,
+   retain the original archive, and record file hashes and retrieval time.
+2. **Source validation.** Audit the extracted CSVs, verify identifiers and
+   record counts, and preserve failed-run diagnostics.
+3. **Incremental capture.** Add a separate OCDS API collector that follows
+   source pagination and records update windows and checkpoints. Never assume
+   a new notice is a new contracting process: process data can be revised.
+4. **Landing and staging.** Preserve raw API responses before transforming
+   them. Load only to isolated BigQuery tables with explicit opt-in.
+5. **Upserts and history.** Use stable source identifiers and update timestamps
+   to handle revisions and reruns without double-counting. Reconcile this
+   output against the earlier 2025 snapshot before switching reporting models.
+6. **Orchestration.** Compose locally executable stages with clear input,
+   output, status and retry behaviour; add scheduling only after safe reruns.
+7. **Quality and monitoring.** Expand dbt checks, compare counts across runs,
+   track freshness, log failures and produce a run summary.
+8. **End-to-end validation.** Demonstrate repeatable runs, restart after
+   failure, and a controlled change to a test reporting dataset; update
+   documentation and Power BI only after validation.
+
+## Stage 1: bulk source downloader
+
+Run the downloader from the repository root:
+
+```powershell
+python scripts/fetch_procurement_archive.py --year 2025
+```
+
+This is a dry run. It prints the intended source and destination.
+Downloading requires explicit opt-in:
+
+```powershell
+python scripts/fetch_procurement_archive.py --year 2025 --execute
+```
+
+The default output is `local_sources/2025/`. The script refuses an
+existing destination, stores the original compressed archive, extracts
+`main.csv` and `awards.csv`, and writes a manifest with SHA-256 hashes.
+It does not modify BigQuery. Keep `local_sources/` outside version control.
+
+The source is the OCP Find a Tender publication's yearly CSV archive:
+https://data.open-contracting.org/en/publication/41
+
+**Important:** The new downloader has offline unit tests, but its operation
+against the live source and compatibility with the existing BigQuery schemas
+must be checked separately. Do not assume the current archive reproduces the
+2025 extract used for the original dashboard.
+
+## Cost and safety
+
+Prefer local runs and mocked tests first. The current Google Cloud project
+has had billing disabled; neither this guide nor the downloader enables it.
+Before any later BigQuery write, check project access, cost implications,
+destination protection and data retention. Existing `procurement_raw`,
+`procurement_dbt_dev`, `procurement_analytics` and Power BI connections
+must remain untouched until a separate reconciliation is approved.
