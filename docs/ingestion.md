@@ -71,3 +71,49 @@ After loading, compare the new staging table counts and missing-value totals wit
 - Checking source column types and reviewing changes to the extract before using it for dbt.
 
 The original workbook checksum and download timestamp weren't recorded when the project began, so this script cannot reconstruct them retroactively. It can record checksums for the exports used from now on.
+
+## Additional ingestion safeguards
+
+The CSV audit now rejects empty exports, blank or repeated headers, invalid UTF-8
+content, and malformed rows before any optional upload. Quoted multiline fields
+are supported. Uploading still requires an explicit `--load-staging` flag.
+
+The loader checks that each newly loaded BigQuery table has the same number of
+rows as the audited CSV. A mismatch causes a failed run and needs manual review;
+the staging table is **not** automatically deleted or retried. The preflight
+also checks destination-table existence and dataset region before any load starts.
+
+Offline unit tests use mocked BigQuery clients to check destination protection
+and region checks. These tests are separate from the live staging check below.
+
+## Verified staging load — 29 November 2026
+
+I used the audited 2025 CSV exports to test a live upload to
+`ecommerce-growth-intelligence.procurement_ingest_dev` in `europe-west2`.
+The script reported successful loads, and independent BigQuery queries
+confirmed the counts:
+
+| Check | Rows |
+| --- | ---: |
+| Procurement processes | 50,265 |
+| Award records | 60,344 |
+| Award records with a missing amount | 54,663 |
+| Award records with a missing date | 54,687 |
+
+Both files passed the source audit, and the local manifest records their
+SHA-256 checksums. These checks establish consistency with the recorded
+extract; they do not prove every field matches the original workbook.
+
+For a repeatable post-upload check, run these commands from PowerShell
+with the correct Google Cloud project selected:
+
+```powershell
+bq query --use_legacy_sql=false "SELECT COUNT(*) AS main_rows FROM procurement_ingest_dev.main_2025"
+bq query --use_legacy_sql=false "SELECT COUNT(*) AS award_rows, COUNTIF(value_amount IS NULL) AS missing_amounts, COUNTIF(date IS NULL) AS missing_dates FROM procurement_ingest_dev.awards_2025"
+```
+
+The staging tables already exist after this test. The loader refuses to
+overwrite them; inspect the dataset before attempting a new upload.
+No changes were made to the raw, dbt or reporting datasets, and the
+Power BI report continues to use its existing data source. The initial
+workbook download and CSV exports remain manual.
