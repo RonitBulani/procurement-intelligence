@@ -1,6 +1,7 @@
 """Offline coverage for targeted publisher-history snapshot capture."""
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,12 +24,13 @@ class CaptureIncrementalHistoryTests(unittest.TestCase):
             "tender": {"id": "t-1"},
         }
         ocid, rid, digest, payload = canonical_release(self.release)
-        with sqlite3.connect(self.database) as db:
+        with closing(sqlite3.connect(self.database)) as db:
             db.executescript(SCHEMA)
-            db.execute(
-                "INSERT INTO release_versions VALUES (?, ?, ?, ?, ?, ?)",
-                (ocid, rid, digest, self.release["date"], payload, "2026-11-29T12:10:00Z"),
-            )
+            with db:
+                db.execute(
+                    "INSERT INTO release_versions VALUES (?, ?, ?, ?, ?, ?)",
+                    (ocid, rid, digest, self.release["date"], payload, "2026-11-29T12:10:00Z"),
+                )
 
     def package(self, release=None):
         return json.dumps({"version": "1.1", "releases": [release or self.release]}).encode()
