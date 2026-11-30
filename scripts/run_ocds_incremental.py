@@ -91,7 +91,7 @@ def run_window(
             "status": "PENDING_DOWNSTREAM_PROMOTION",
         }
         with journal_path.open("xb") as handle:
-            handle.write((json.dumps(pending, indent=2) + "\\n").encode("utf-8"))
+            handle.write((json.dumps(pending, indent=2) + chr(10)).encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
 
@@ -121,7 +121,7 @@ def run_window(
                     handle,
                     indent=2,
                 )
-                handle.write("\\n")
+                handle.write(chr(10))
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, report_path)
