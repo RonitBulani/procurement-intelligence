@@ -38,6 +38,12 @@ class IncrementalPipelineTests(unittest.TestCase):
             self.assertEqual(result["delta"]["affected_ocids"], ["ocds-test-001"])
             self.assertEqual(result["delta"]["new_release_versions"], 1)
             self.assertTrue((directory / "local-run-report.json").is_file())
+            with (directory / "pending-promotion.json").open(encoding="utf-8") as handle:
+                journal = json.load(handle)
+            with (directory / "local-run-report.json").open(encoding="utf-8") as handle:
+                receipt = json.load(handle)
+            self.assertEqual(journal["delta"]["affected_ocids"], ["ocds-test-001"])
+            self.assertEqual(receipt["delta"]["affected_ocids"], ["ocds-test-001"])
             repeated = run_window(
                 self.FROM, self.TO, directory=directory, database=database,
                 max_pages=2, resume=True,
