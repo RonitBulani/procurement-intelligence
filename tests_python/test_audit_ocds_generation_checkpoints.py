@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from scripts.audit_ocds_generation_checkpoints import audit
 from scripts.propose_ocds_generation_selection import FORMAT
+from scripts.prepare_ocds_analytical_rows import TABLES
 
 
 class AuditTests(unittest.TestCase):
@@ -20,7 +21,8 @@ class AuditTests(unittest.TestCase):
         self.proposal.mkdir()
         self.manifest = {"process_count": 1, "parent_manifest_sha256": None,
                          "table_row_counts": {"processes": 1}}
-        self.rows = {"processes": [{"ocid": "one"}]}
+        self.rows = {t: [] for t in TABLES}
+        self.rows["processes"] = [{"ocid": "one"}]
         self.plan = {"generation": "v_" + "a" * 24,
                      "source_manifest_sha256": "a" * 64,
                      "proposed_dataset": "project.versions",
