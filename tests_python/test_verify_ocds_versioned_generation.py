@@ -34,11 +34,14 @@ class Client:
     def query(self, query, job_config, location):
         self.queries.append((query, job_config, location))
         rows = self.results
+        class QueryRows(list):
+            @property
+            def total_rows(self):
+                return len(self)
         return SimpleNamespace(
             job_id="readback-1", location=LOCATION, project=PROJECT,
             error_result=None, errors=None,
-            result=lambda **kwargs: SimpleNamespace(
-                total_rows=len(rows), __iter__=lambda self: iter(rows))
+            result=lambda **kwargs: QueryRows(rows)
         )
 
 
