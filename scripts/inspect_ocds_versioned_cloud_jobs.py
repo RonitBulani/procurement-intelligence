@@ -99,7 +99,7 @@ def inspect_cloud(snapshot: Path, journal: Path, *, check=False, client=None):
                for name, job_id in local["job_ids"].items()}
     uncertain = [
         name for name in TABLES
-        if ((local["states"][name] in ("STARTED_UNCERTAIN", "SUBMITTED_UNCERTAIN"))
+        if ((counts[name] > 0 and local["states"][name] != "METADATA_VERIFIED")
             or table_observations[name]["status"] != "ROW_COUNT_MATCH"
             or (name in reports and reports[name]["status"] != "JOB_COMPLETED_METADATA_MATCH"))
     ]
