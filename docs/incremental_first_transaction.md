@@ -31,7 +31,7 @@ python -m scripts.promote_ocds_incremental_first --execute --confirm-scope PROMO
 This command independently confirms billing disabled, verifies the saved
 candidate, checks staged row-content and lab emptiness, then submits a single
 parameterized GoogleSQL multi-statement transaction with `BEGIN TRANSACTION`,
-eight per-OCID DELETE/INSERT pairs and `COMMIT TRANSACTION`. The exception
+eight in-transaction empty-target assertions, then eight per-OCID DELETE/INSERT pairs and `COMMIT TRANSACTION`. The assertions run before the first DML statement and abort with rollback if any lab table already contains rows. The exception
 handler attempts `ROLLBACK TRANSACTION` and rethrows a failure.
 
 **Important:** Transactional DML is atomic, but a timed-out client may not
