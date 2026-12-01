@@ -1,5 +1,6 @@
 """Tests for generation batch loader, no-write preflight and partial-load safety."""
 import unittest
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -99,6 +100,29 @@ class GenerationLoaderTests(unittest.TestCase):
         self.assertEqual(result["status"], "VERSIONED_GENERATION_BATCH_LOADS_METADATA_VERIFIED")
         self.assertEqual(client.jobs, ["processes"])
         self.assertFalse(result["reporting_publication_authorized"])
+
+    def test_optional_journal_captures_three_job_events(self):
+        client = FakeClient()
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch("scripts.load_ocds_versioned_generation.inventory",
+                   return_value={"missing_generation_tables": [],
+                                 "existing_generation_tables": list(TABLES)}), \
+             patch("scripts.load_ocds_versioned_generation.actual_fields",
+                   return_value=[]), \
+             patch("scripts.load_ocds_versioned_generation.expected_fields",
+                   return_value=[]):
+            journal = Path(tmp) / "fresh-journal"
+            result = run(Path("unused"), execute=True, confirmation=CONFIRM,
+                         client=client, bigquery=FakeBQ,
+                         billing_checker=lambda _: None, journal_dir=journal)
+            from scripts.ocds_versioned_load_journal import inspect
+            state = inspect(journal, generation=self.plan["generation"],
+                            source_manifest_sha256=self.plan["source_manifest_sha256"],
+                            table_targets=self.plan["table_targets"],
+                            expected_rows=result["expected_rows"])
+        self.assertEqual(state["event_count"], 3)
+        self.assertEqual(state["states"]["processes"], "METADATA_VERIFIED")
+        self.assertFalse(state["automatic_retry_authorized"])
 
     def test_wrong_confirmation_fails_before_billing(self):
         with self.assertRaisesRegex(ValueError, "exact --confirm-scope"):
