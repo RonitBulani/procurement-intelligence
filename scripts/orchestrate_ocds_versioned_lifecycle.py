@@ -27,7 +27,6 @@ def run(snapshot: Path, receipt_dir: Path, proposal_dir: Path, journal_dir: Path
     counts = {name: len(rows[name]) for name in TABLES}
     audit = audit_local(snapshot, receipt_dir, proposal_dir)
     checks = audit["checkpoints"]
-    stage = checks[-1]["stage"]
     full_local = (len(checks) == 3
                   and all(item["status"] == "VALIDATED" for item in checks))
     base = {
@@ -50,8 +49,13 @@ def run(snapshot: Path, receipt_dir: Path, proposal_dir: Path, journal_dir: Path
             table_targets=plan["table_targets"], expected_rows=counts)
         base["journal_states"] = local["states"]
         if local["manual_review_required"]:
+            if not check:
+                return {**base, "status": "OCDS_VERSIONED_LIFECYCLE_MANUAL_RECOVERY_REQUIRED",
+                        "next_action": "Inspect uncertain cloud job outcomes; no automatic retry"}
+            recovery = inspect_cloud(snapshot, journal_dir, check=True, client=client)
             return {**base, "status": "OCDS_VERSIONED_LIFECYCLE_MANUAL_RECOVERY_REQUIRED",
-                    "next_action": "Inspect uncertain cloud job outcomes; no automatic retry"}
+                    "recovery": recovery,
+                    "next_action": "Review uncertain jobs and cloud inventory; no automatic retry"}
     else:
         base["journal_status"] = "ABSENT_OR_LEGACY"
     if not check:
