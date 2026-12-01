@@ -82,6 +82,8 @@ class FirstPromotionTests(unittest.TestCase):
 
     def test_transaction_contains_eight_scoped_replacements(self):
         sql = transaction_sql(self.spec)
+        self.assertEqual(sql.count("ASSERT (SELECT COUNT(*) = 0"), 8)
+        self.assertLess(sql.index("ASSERT (SELECT"), sql.index("DELETE FROM"))
         self.assertEqual(sql.count("DELETE FROM"), 8)
         self.assertEqual(sql.count("INSERT INTO"), 8)
         self.assertIn("BEGIN TRANSACTION;", sql)
