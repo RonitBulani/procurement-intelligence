@@ -39,13 +39,13 @@ python -m scripts.bridge_ocds_targeted_backfill `
   --execute-local-only
 ```
 
-Expected full suite: **444 tests** (438 existing plus 6 bridge tests).
+The six bridge tests are included in the 460-test Python regression suite verified on 1 December 2026.
 Expected successful save status:
 `OCDS_TARGETED_CAPTURE_BRIDGE_LOCAL_SAVED`. The --execute-local-only mode
 does not alter the shared `local_sources/ocds_releases.sqlite`, existing
 pilot snapshot, BigQuery, billing, dbt, dashboards or reporting.
 
-After verifying the bridge output, the next step is the existing
+The second-process capture has since been prepared and reconciled into the verified `pilot-v2` snapshot. The following command context is retained for reproducibility. The next preparation stage used the existing
 `scripts.prepare_ocds_incremental_delta` with both
 `--capture-dir local_sources/targeted_incremental/second-pilot-0582f9`
 and `--database local_sources/targeted_incremental/second-pilot-0582f9/releases.sqlite`,
