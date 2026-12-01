@@ -24,6 +24,28 @@ The report is a local Power BI file. Its award and contract coverage measures de
 
 The older 2025 dashboard and models are still documented below. For the new deployment's scope and validation checks, see [the OCDS dbt deployment guide](docs/ocds_dbt_live_deployment.md).
 
+
+### Incremental update and recovery pilot (December 2026)
+
+I also tested a separate, controlled incremental workflow with two small,
+immutable generations. The first contained one process and one release; a
+second process was retrieved with seven available publisher releases (six
+previously unobserved), reconstructed and added to a cumulative snapshot.
+The resulting `pilot-v2` has **2 processes, 8 release events and 22 analytical
+rows** across eight tables. Its isolated BigQuery generation passed exact-content
+verification, and the eight load jobs have a validated event journal.
+
+I recorded verification receipts and offline generation-selection proposals,
+then created a checksum-verified backup of **65 local evidence files** and
+validated an isolated restore. **460 Python tests passed**, including mocked
+interrupted-job scenarios. This pilot has **not** switched the existing dbt
+models or Power BI reports, and it is not a scheduled unattended service.
+Source captures and verification evidence are kept out of Git. BigQuery
+Sandbox expiration, verification beyond 100 records, and cloud restoration
+remain documented limitations. See the
+[two-generation incremental walkthrough](docs/incremental_pilot_walkthrough.md)
+for the architecture, checks, safe commands and remaining work.
+
 ## The data (2025 extract)
 
 The extract came from the [UK Find a Tender publication listed by the Open Contracting Partnership](https://data.open-contracting.org/en/publication/41).
