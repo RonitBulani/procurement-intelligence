@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.probe_ocds_publisher_changes import probe
+from scripts.probe_ocds_publisher_change import probe
 from scripts.prepare_ocds_analytical_rows import stable_json
 
 
@@ -25,7 +25,7 @@ class PublisherProbeTests(unittest.TestCase):
         self.original = release("r-1")
         (self.folder / "prepared-processes.json").write_bytes(
             stable_json([{"ocid": OCID, "releases": [self.original]}]))
-        p = patch("scripts.probe_ocds_publisher_changes.load_candidate",
+        p = patch("scripts.probe_ocds_publisher_change.load_candidate",
                   return_value=({"ocid": OCID}, {}, {}))
         p.start()
         self.addCleanup(p.stop)
