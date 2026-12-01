@@ -10,6 +10,7 @@ from scripts.prepare_ocds_analytical_rows import TABLES, logical_schema
 
 PROJECT = "ecommerce-growth-intelligence"
 LOCATION = "europe-west2"
+ORIGINAL_READ_BYTES = Path.read_bytes
 
 
 class FakeClient:
@@ -66,7 +67,8 @@ class GenerationLoaderTests(unittest.TestCase):
                   return_value=({}, self.rows, self.spec)),
             patch("pathlib.Path.read_bytes", autospec=True,
                   side_effect=lambda p: b'{"ocid":"sample"}\\n'
-                  if p.name == "processes.jsonl" else b""),
+                  if p.name == "processes.jsonl" else (
+                      b"" if p.suffix == ".jsonl" else ORIGINAL_READ_BYTES(p))),
         ]
         for p in self.parts:
             p.start()
