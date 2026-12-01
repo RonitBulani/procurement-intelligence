@@ -63,7 +63,9 @@ class GenerationLoaderTests(unittest.TestCase):
             patch("scripts.load_ocds_versioned_generation.plan_generation", return_value=self.plan),
             patch("scripts.load_ocds_versioned_generation.load_snapshot",
                   return_value=({}, self.rows, self.spec)),
-            patch("pathlib.Path.read_bytes", side_effect=lambda _: b'{"ocid":"sample"}\n'),
+            patch("pathlib.Path.read_bytes", autospec=True,
+                  side_effect=lambda p: b'{"ocid":"sample"}\\n'
+                  if p.name == "processes.jsonl" else b""),
         ]
         for p in self.parts:
             p.start()
