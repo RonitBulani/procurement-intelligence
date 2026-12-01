@@ -33,3 +33,6 @@ source_exports/
 
 # Downloaded source archives and CSV extracts
 local_sources/
+
+# Local incremental evidence archives and restored copies (not for Git)
+local_backups/
