@@ -90,16 +90,33 @@ it was not a full field-by-field comparison with the original workbook.
 
 ### Why keep the Power BI report local?
 
-The repository contains screenshots of its Market Overview and Data
-Quality pages, but not the `.pbix` file or a hosted report. Avoid
-describing the dashboard as publicly deployed.
+The original 2025 dashboard is documented with screenshots. A separate
+local OCDS `.pbix` file is included under `powerbi/`, but neither report
+is publicly hosted. Avoid describing the dashboards as publicly deployed.
 
 ### What would you improve next?
 
-Automate source acquisition and workbook export; handle repeated or
-incremental extracts; add monitoring across snapshots; improve buyer
-entity resolution; and make full warehouse validation easier to rerun.
-These are future improvements, not completed features.
+The controlled OCDS incremental pilot now handles a targeted source-history
+update, produces immutable snapshots and versioned BigQuery generations, and
+verifies cloud contents. It is not scheduled or connected to a live reporting
+switch. Further work includes scalable verification beyond 100 rows, durable
+off-drive retention, a cloud restoration plan, safe publication/rollback,
+monitoring and buyer entity resolution.
+
+## Newer OCDS incremental demonstration
+
+A separate two-generation OCDS pilot demonstrates a cumulative update from
+one process/one release to two processes/eight releases (22 analytical rows).
+The second versioned BigQuery generation passed exact-content checks across
+eight tables. A load journal, verification receipt, checksum backup and
+isolated evidence restoration were validated. The Python suite passed 460
+tests, including simulated interrupted-job recovery scenarios. This pilot
+did not change the original report or publish a live selector.
+
+See the [incremental pilot walkthrough](incremental_pilot_walkthrough.md)
+for technical details and limitations. Locally generated source and evidence
+files are gitignored, so a fresh clone cannot replay the cloud evidence audit
+without those files.
 
 ## Useful evidence in the repository
 
