@@ -33,3 +33,11 @@ source_exports/
 
 # Downloaded source archives and CSV extracts
 local_sources/
+
+# Local incremental evidence archives and restored copies (not for Git)
+local_backups/
+
+# Local 2025 source exports retained at repository root
+/awards_2025.csv
+/main_2025.csv
+/united_kingdom_fts_2025.xlsx

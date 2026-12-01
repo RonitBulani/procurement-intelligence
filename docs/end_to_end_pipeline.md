@@ -1,8 +1,11 @@
 # End-to-end data engineering extension
 
 This extends the existing analytics project without replacing its validated
-2025 reporting tables or local Power BI dashboard. All development stays on
-`feature/portfolio-readiness` until the final review and single merge.
+2025 reporting tables or local Power BI dashboard. The controlled incremental update work is being reviewed on
+`feature/automated-incremental-pipeline` before any merge to `main`.
+The separate two-generation pilot is documented in
+[incremental_pilot_walkthrough.md](incremental_pilot_walkthrough.md); its
+completion does not imply unattended scheduling or live report publication.
 
 ## Target pipeline
 
