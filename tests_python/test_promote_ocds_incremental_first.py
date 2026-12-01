@@ -45,10 +45,14 @@ class QueryClient:
             {"source_table": table, "payload": json.dumps(row)}
             for table, values in self.expected.items() for row in values
         ]
+        class Rows(list):
+            @property
+            def total_rows(self):
+                return len(self)
+        result_rows = Rows(items)
         return SimpleNamespace(
             job_id="readback-1", error_result=None, errors=None,
-            result=lambda timeout, max_results: SimpleNamespace(
-                total_rows=len(items), __iter__=lambda self: iter(items)),
+            result=lambda timeout, max_results: result_rows,
         )
 
 
