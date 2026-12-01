@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from scripts.plan_ocds_incremental_warehouse import load_candidate, sha
+from scripts.plan_ocds_warehouse_landing import check_value, check_bq_numeric
 from scripts.prepare_ocds_analytical_rows import KEYS, TABLES, logical_schema, stable_json
 
 FORMAT = "OCDS_INCREMENTAL_SNAPSHOT_V1"
@@ -27,6 +28,11 @@ def validate_rows(rows, spec):
         for row in rows[name]:
             if not isinstance(row, dict) or set(row) != set(spec["tables"][name]["columns"]):
                 raise ValueError("Unexpected fields in " + name)
+            for field, kind in spec["tables"][name]["columns"].items():
+                if not check_value(row[field], kind):
+                    raise ValueError("Invalid typed field: " + name + "." + field)
+                if kind == "decimal_string_nullable" and not check_bq_numeric(row[field]):
+                    raise ValueError("Invalid BigQuery decimal: " + name + "." + field)
             if not isinstance(row.get("ocid"), str) or not row["ocid"]:
                 raise ValueError("Missing OCID in " + name)
             key = tuple(row[field] for field in KEYS[name])
