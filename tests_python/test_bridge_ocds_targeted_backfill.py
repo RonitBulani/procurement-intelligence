@@ -1,6 +1,7 @@
 """Offline integration tests for targeted backfill bridge and isolated SQLite."""
 import json
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,7 +55,7 @@ class TargetedBridgeTests(unittest.TestCase):
         self.assertTrue(capture["locally_reconciled"])
         self.assertEqual(capture["source_sha256"],
                          sha((self.output / "publisher-release-package.json").read_bytes()))
-        with sqlite3.connect(str(self.output / "releases.sqlite")) as database:
+        with closing(sqlite3.connect(str(self.output / "releases.sqlite"))) as database:
             self.assertEqual(database.execute(
                 "SELECT COUNT(*) FROM release_versions WHERE ocid=?", (OCID,)
             ).fetchone()[0], 2)
