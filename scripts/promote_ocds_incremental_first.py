@@ -26,6 +26,15 @@ CLIENT_TIMEOUT_SECONDS = 150
 
 def transaction_sql(spec: dict) -> str:
     statements = ["BEGIN", "BEGIN TRANSACTION;"]
+    # Assert emptiness within the transaction itself, not solely in preflight.
+    # A nonempty destination aborts before any DELETE/INSERT is performed.
+    # Concurrent writers must still be excluded operationally.
+    for table in TABLES:
+        target = "`" + LAB + "." + table + "`"
+        statements.append(
+            f"ASSERT (SELECT COUNT(*) = 0 FROM {target}) "
+            f"AS 'First promotion requires empty lab table: {table}';"
+        )
     for table in TABLES:
         fields = ", ".join("`" + name + "`" for name in spec["tables"][table]["columns"])
         source = "`" + STAGE + "." + table + "`"
