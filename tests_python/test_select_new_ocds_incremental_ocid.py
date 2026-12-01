@@ -16,6 +16,7 @@ class ShortlistTests(unittest.TestCase):
         self.root = Path(td.name)
         self.snapshot = self.root / "snapshot"
         self.snapshot.mkdir()
+        (self.snapshot / "manifest.json").write_bytes(stable_json({"test_snapshot": True}))
         self.receipt = self.root / "receipt"
         self.proposal = self.root / "proposal"
         self.plan_file = self.root / "backfill.json"
