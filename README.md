@@ -8,6 +8,8 @@ I loaded the data into BigQuery, built four dbt models and a two-page Power BI r
 
 This is an analytics-engineering project, not an estimate of government spending. The original 2025 extract and reporting pipeline remain separate from a newer OCDS pilot built around available release histories. The Power BI reports run locally, and neither dataset should be treated as complete coverage of UK procurement.
 
+The original project code is available under the [MIT licence](LICENSE). This licence does not cover third-party procurement data, dbt dependencies or separately licensed source materials.
+
 For the implementation and interview questions, see [Explaining the project](docs/project_walkthrough.md). The [end-to-end pipeline plan](docs/end_to_end_pipeline.md) covers the ongoing work to automate source acquisition, incremental updates and monitoring.
 
 ## 2026 OCDS pilot
